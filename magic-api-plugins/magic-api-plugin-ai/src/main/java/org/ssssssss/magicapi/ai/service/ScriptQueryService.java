@@ -53,7 +53,10 @@ public class ScriptQueryService {
 		return out;
 	}
 
-	private static void checkReadOnly(String script) {
+	/**
+	 * Package-visible for unit tests. Throws when the script is empty, not a query, or contains writes.
+	 */
+	static void checkReadOnly(String script) {
 		if (script == null || script.trim().isEmpty()) {
 			throw new IllegalArgumentException("脚本不能为空");
 		}

@@ -2,9 +2,9 @@ name: Build
 
 on:
   push:
-    branches: [master, main]
+    branches: [master, main, develop]
   pull_request:
-    branches: [master, main]
+    branches: [master, main, develop]
 
 jobs:
   build:
@@ -29,5 +29,5 @@ jobs:
         with:
           node-version: 20
 
-      - name: Package
-        run: mvn -B -DskipTests clean package
+      - name: Verify AI plugin (unit tests)
+        run: mvn -B -pl magic-api-plugins/magic-api-plugin-ai -am verify -Dskip.npm=true
