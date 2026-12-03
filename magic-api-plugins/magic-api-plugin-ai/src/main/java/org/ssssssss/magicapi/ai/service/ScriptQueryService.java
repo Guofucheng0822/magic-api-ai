@@ -26,10 +26,19 @@ public class ScriptQueryService {
 	private static final int EXPORT_LIMIT = 20000;
 
 	private static final Pattern WRITE = Pattern.compile(
-			"(?i)(\\b(insert|update|delete|drop|alter|truncate|replace|grant)\\b)|(\\bdb\\s*\\.\\s*(update|insert|delete|batchUpdate|cache)\\b)|(\\bredis\\s*\\.\\s*(set|del|delete|flush|hset|hdel|hmset|lpush|rpush|sadd|zadd|expire|persist|rename)\\b)");
+			"(?i)(\\b(insert|update|delete|drop|alter|truncate|replace|grant)\\b)|(\\bdb\\s*\\.\\s*(update|insert|delete|batchUpdate|cache|execute|call)\\b)|(\\bredis\\s*\\.\\s*(set|del|delete|flush|hset|hdel|hmset|lpush|rpush|sadd|zadd|expire|persist|rename)\\b)");
 
 	private static final Pattern QUERY = Pattern.compile(
 			"(?is)(\\b(select|selectOne|selectValue|selectInt|page|count)\\s*\\()|(\\bredis\\s*\\.\\s*(get|hget|hgetall|hkeys|lrange|llen|smembers|scard|zrange|type|ttl|exists|scan|keys)\\s*\\()");
+
+	/**
+	 * Block Java interop / reflection / process escapes that bypass the SQL write regex.
+	 */
+	private static final Pattern DANGEROUS = Pattern.compile(
+			"(?i)(\\bimport\\b)|(\\bjava\\.lang\\.reflect\\b)|(\\bClass\\s*\\.\\s*forName\\b)|(\\bgetClass\\s*\\()|"
+					+ "(\\b(getDeclaredMethod|getDeclaredField|getMethod|getField)\\s*\\()|(\\bMethod\\s*\\.\\s*invoke\\b)|"
+					+ "(\\bRuntime\\s*\\.\\s*getRuntime\\b)|(\\bProcessBuilder\\b)|(\\bSystem\\s*\\.\\s*(exit|getProperty|getenv|load|loadLibrary)\\b)|"
+					+ "(\\bjavax\\.script\\b)|(\\bScriptEngine\\b)|(\\bURLClassLoader\\b)|(\\bdefineClass\\b)");
 
 	private static final ExecutorService EXECUTOR = Executors.newCachedThreadPool();
 
@@ -54,13 +63,17 @@ public class ScriptQueryService {
 	}
 
 	/**
-	 * Package-visible for unit tests. Throws when the script is empty, not a query, or contains writes.
+	 * Package-visible for unit tests. Throws when the script is empty, not a query,
+	 * contains writes, or uses import/reflection/process escapes.
 	 */
 	static void checkReadOnly(String script) {
 		if (script == null || script.trim().isEmpty()) {
 			throw new IllegalArgumentException("脚本不能为空");
 		}
 		String body = stripStrings(stripComments(script));
+		if (DANGEROUS.matcher(body).find()) {
+			throw new IllegalArgumentException("只允许查询，不能使用 import、反射或危险 API");
+		}
 		if (!QUERY.matcher(body).find()) {
 			throw new IllegalArgumentException("只执行查询脚本");
 		}

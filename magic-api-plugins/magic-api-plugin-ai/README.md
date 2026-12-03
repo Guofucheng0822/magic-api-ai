@@ -41,3 +41,15 @@ magic-api:
 4. 需要留成接口时，在面板里填写名称、路径、方法和参数后保存。保存的是新接口，不覆盖当前打开的接口。
 
 会话历史保存在当前浏览器，换浏览器或清除站点数据后不再保留。
+
+## 权限与只读沙箱
+
+AI 端点在登录之外还会校验控制台权限（与 Magic 资源权限一致）：
+
+| 接口 | 权限 |
+|---|---|
+| `/ai/schema`、`/ai/query` | `VIEW` |
+| `/ai/export` | `DOWNLOAD` |
+| `/ai/create` | `SAVE`（且不允许只读模式） |
+
+`/ai/query` 与 `/ai/export` 只执行只读脚本：须包含 `select*` / Redis 只读调用；禁止写入 SQL/`db.update` 等；并拒绝 `import`、反射、`Runtime`/`ProcessBuilder` 等危险互操作。
