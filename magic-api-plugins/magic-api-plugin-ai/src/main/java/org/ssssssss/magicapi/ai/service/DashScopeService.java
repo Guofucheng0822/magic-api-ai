@@ -140,10 +140,42 @@ public class DashScopeService implements AiService {
         }
     }
 
+    /**
+     * Derive the OpenAI-compatible streaming completions URL from the configured api-url.
+     * Compatible-mode hosts keep their scheme/host (and optional path prefix); native
+     * generation URLs map onto {@code .../compatible-mode/v1/chat/completions} on the same host.
+     */
+    static String resolveStreamUrl(String configuredApiUrl) {
+        String fallback = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions";
+        if (configuredApiUrl == null || configuredApiUrl.trim().isEmpty()) {
+            return fallback;
+        }
+        String url = configuredApiUrl.trim().replaceAll("/+$", "");
+        String lower = url.toLowerCase();
+        if (lower.contains("/compatible-mode/")) {
+            if (lower.endsWith("/chat/completions")) {
+                return url;
+            }
+            if (lower.endsWith("/v1")) {
+                return url + "/chat/completions";
+            }
+            int idx = lower.indexOf("/compatible-mode/");
+            String prefix = url.substring(0, idx + "/compatible-mode".length());
+            return prefix + "/v1/chat/completions";
+        }
+        // Native DashScope generation API → same host compatible-mode completions
+        try {
+            URL parsed = new URL(url);
+            String base = parsed.getProtocol() + "://" + parsed.getAuthority();
+            return base + "/compatible-mode/v1/chat/completions";
+        } catch (Exception e) {
+            return fallback;
+        }
+    }
+
     @Override
     public void chatStream(AiChatRequest request, Consumer<String> onToken) {
-        // 流式使用 DashScope 的 OpenAI 兼容端点
-        String streamUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions";
+        String streamUrl = resolveStreamUrl(apiUrl);
         try {
             ObjectNode requestBody = objectMapper.createObjectNode();
             requestBody.put("model", model);
