@@ -12,6 +12,10 @@
     <packaging>jar</packaging>
     <name>magic-api-plugin-ai</name>
     <description>magic-api-plugin-ai</description>
+    <properties>
+        <!-- CI can set -Dskip.npm=true to run unit tests without rebuilding the console bundle. -->
+        <skip.npm>false</skip.npm>
+    </properties>
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -27,6 +31,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-configuration-processor</artifactId>
             <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
     <build>
@@ -44,6 +53,7 @@
                             <goal>exec</goal>
                         </goals>
                         <configuration>
+                            <skip>${skip.npm}</skip>
                             <executable>npm</executable>
                             <arguments>
                                 <argument>install</argument>
@@ -58,6 +68,7 @@
                             <goal>exec</goal>
                         </goals>
                         <configuration>
+                            <skip>${skip.npm}</skip>
                             <executable>npm</executable>
                             <arguments>
                                 <argument>run</argument>
@@ -81,6 +92,7 @@
                             <goal>copy-resources</goal>
                         </goals>
                         <configuration>
+                            <skip>${skip.npm}</skip>
                             <outputDirectory>${basedir}/target/classes/magic-editor/plugins</outputDirectory>
                             <resources>
                                 <resource>
@@ -90,6 +102,10 @@
                         </configuration>
                     </execution>
                 </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
             </plugin>
         </plugins>
     </build>
