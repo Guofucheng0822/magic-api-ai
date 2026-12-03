@@ -27,4 +27,28 @@ class ScriptQueryServiceTest {
 				() -> ScriptQueryService.checkReadOnly("   "));
 		assertTrue(ex.getMessage().contains("不能为空"));
 	}
+
+	@Test
+	void rejectsImport() {
+		IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+				() -> ScriptQueryService.checkReadOnly(
+						"import java.lang.Runtime;\nreturn db.select('select 1')"));
+		assertTrue(ex.getMessage().contains("import") || ex.getMessage().contains("危险"));
+	}
+
+	@Test
+	void rejectsReflection() {
+		IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+				() -> ScriptQueryService.checkReadOnly(
+						"var c = Class.forName('java.lang.Runtime');\nreturn db.select('select 1')"));
+		assertTrue(ex.getMessage().contains("反射") || ex.getMessage().contains("危险"));
+	}
+
+	@Test
+	void rejectsRuntimeEscape() {
+		IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+				() -> ScriptQueryService.checkReadOnly(
+						"Runtime.getRuntime().exec('id');\nreturn db.select('select 1')"));
+		assertTrue(ex.getMessage().contains("危险") || ex.getMessage().contains("import"));
+	}
 }

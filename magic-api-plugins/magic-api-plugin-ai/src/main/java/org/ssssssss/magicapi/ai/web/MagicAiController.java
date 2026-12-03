@@ -13,6 +13,7 @@ import org.ssssssss.magicapi.ai.service.DatasourceSchemaService;
 import org.ssssssss.magicapi.ai.service.ScriptQueryService;
 import org.ssssssss.magicapi.core.annotation.Valid;
 import org.ssssssss.magicapi.core.config.MagicConfiguration;
+import org.ssssssss.magicapi.core.interceptor.Authorization;
 import org.ssssssss.magicapi.core.model.JsonBean;
 import org.ssssssss.magicapi.core.web.MagicController;
 import org.ssssssss.magicapi.core.web.MagicExceptionHandler;
@@ -119,7 +120,7 @@ public class MagicAiController extends MagicController implements MagicException
 
     @GetMapping("/ai/schema")
     @ResponseBody
-    @Valid
+    @Valid(authorization = Authorization.VIEW)
     public JsonBean<List<Map<String, Object>>> schema() {
         DatasourceSchemaService service = DatasourceSchemaService.get();
         if (service == null) {
@@ -130,7 +131,7 @@ public class MagicAiController extends MagicController implements MagicException
 
     @PostMapping("/ai/query")
     @ResponseBody
-    @Valid
+    @Valid(authorization = Authorization.VIEW)
     public JsonBean<Map<String, Object>> query(@RequestBody Map<String, String> body) {
         try {
             return new JsonBean<>(ScriptQueryService.run(body == null ? null : body.get("script")));
@@ -141,7 +142,7 @@ public class MagicAiController extends MagicController implements MagicException
     }
 
     @PostMapping("/ai/export")
-    @Valid
+    @Valid(authorization = Authorization.DOWNLOAD)
     public ResponseEntity<byte[]> export(@RequestBody Map<String, String> body) {
         try {
             byte[] csv = ScriptQueryService.exportCsv(body == null ? null : body.get("script"));
@@ -159,7 +160,7 @@ public class MagicAiController extends MagicController implements MagicException
 
     @PostMapping("/ai/create")
     @ResponseBody
-    @Valid
+    @Valid(authorization = Authorization.SAVE, readonly = false)
 	public JsonBean<Map<String, String>> create(@RequestBody Map<String, Object> body) {
         try {
             return new JsonBean<>(ApiCreateService.get().create(body));
