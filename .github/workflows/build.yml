@@ -29,5 +29,13 @@ jobs:
         with:
           node-version: 20
 
-      - name: Verify AI plugin (unit tests)
-        run: mvn -B -pl magic-api-plugins/magic-api-plugin-ai -am verify -Dskip.npm=true
+      # Retry once on transient Maven Central / network flakes (e.g. HTTP 502).
+      - name: Verify AI + MCP plugins (unit tests)
+        run: |
+          set -e
+          cmd='mvn -B -pl magic-api-plugins/magic-api-plugin-ai,magic-api-plugins/magic-api-plugin-mcp -am verify -Dskip.npm=true'
+          if ! eval "$cmd"; then
+            echo "::warning::Maven verify failed; retrying once after 30s (possible Central flake)"
+            sleep 30
+            eval "$cmd"
+          fi
