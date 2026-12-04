@@ -152,10 +152,15 @@ public class DatabaseResource extends KeyValueResource {
 	public boolean delete() {
 		String sql = String.format("delete from %s where file_path = ? or file_path like '%s%%'", tableName, path);
 		if (template.update(sql, this.path) > 0) {
-			this.cachedContent.entrySet().removeIf(entry -> entry.getKey().startsWith(path));
+			invalidate();
 			return true;
 		}
 		return false;
+	}
+
+	@Override
+	public void invalidate() {
+		this.cachedContent.entrySet().removeIf(entry -> entry.getKey().startsWith(path));
 	}
 
 	@Override
