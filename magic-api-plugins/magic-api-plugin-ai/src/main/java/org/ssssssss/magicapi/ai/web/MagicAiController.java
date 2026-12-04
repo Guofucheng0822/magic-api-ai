@@ -20,6 +20,7 @@ import org.ssssssss.magicapi.ai.service.ApiCreateService;
 import org.ssssssss.magicapi.ai.service.CatalogExportService;
 import org.ssssssss.magicapi.ai.service.CrudDraftService;
 import org.ssssssss.magicapi.ai.service.DatasourceSchemaService;
+import org.ssssssss.magicapi.ai.service.DatasourceStatusHints;
 import org.ssssssss.magicapi.ai.service.ScriptQueryService;
 import org.ssssssss.magicapi.core.annotation.Valid;
 import org.ssssssss.magicapi.core.config.Constants;
@@ -33,6 +34,7 @@ import org.ssssssss.magicapi.core.web.MagicController;
 import org.ssssssss.magicapi.core.web.MagicExceptionHandler;
 
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -66,13 +68,15 @@ public class MagicAiController extends MagicController implements MagicException
     }
 
     /**
-     * AI 插件状态：enabled / provider / model / apiKeyConfigured（不回传密钥）
+     * AI 插件状态：enabled / provider / model / apiKeyConfigured，以及数据源可达性摘要（不回传密钥 / JDBC URL）。
      */
     @GetMapping("/ai/status")
     @ResponseBody
     @Valid
     public JsonBean<Map<String, Object>> status() {
-        return new JsonBean<>(aiServiceManager.getStatus());
+        Map<String, Object> payload = new LinkedHashMap<>(aiServiceManager.getStatus());
+        payload.putAll(DatasourceStatusHints.summarize(configuration.getMagicDynamicDataSource()));
+        return new JsonBean<>(payload);
     }
 
     /**
