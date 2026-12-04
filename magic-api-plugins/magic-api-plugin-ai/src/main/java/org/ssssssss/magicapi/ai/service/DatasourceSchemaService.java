@@ -236,7 +236,18 @@ public class DatasourceSchemaService implements ApplicationListener<ApplicationR
 			source.put("product", product);
 			source.put("url", hideUser(url));
 			boolean clickHouse = product.toLowerCase().contains("clickhouse") || url.toLowerCase().contains("clickhouse");
-			List<Map<String, Object>> tables = clickHouse ? clickHouseTables(node) : mysqlTables(node);
+			List<Map<String, Object>> tables;
+			if (clickHouse) {
+				tables = clickHouseTables(node);
+			} else {
+				try {
+					tables = mysqlTables(node);
+				} catch (Exception e) {
+					// H2 / non-MySQL: information_schema.column_comment may be absent
+					logger.debug("MySQL information_schema 不可用，改用 DatabaseMetaData: {}", e.getMessage());
+					tables = new ArrayList<>();
+				}
+			}
 			if (tables.isEmpty() && !clickHouse) {
 				tables = metaTables(meta);
 			}
@@ -312,11 +323,40 @@ public class DatasourceSchemaService implements ApplicationListener<ApplicationR
 
 	private List<Map<String, Object>> metaTables(DatabaseMetaData meta) throws Exception {
 		List<Map<String, Object>> tables = new ArrayList<>();
-		try (java.sql.ResultSet resultSet = meta.getTables(null, null, "%", new String[]{"TABLE"})) {
+		String catalog = null;
+		String schemaPattern = null;
+		try (Connection connection = meta.getConnection()) {
+			catalog = connection.getCatalog();
+			schemaPattern = connection.getSchema();
+		} catch (Exception ignored) {
+			// some drivers do not expose catalog/schema on the connection
+		}
+		try (java.sql.ResultSet resultSet = meta.getTables(catalog, schemaPattern, "%", new String[]{"TABLE"})) {
 			while (resultSet.next() && tables.size() < TABLE_LIMIT) {
+				String tableSchema = resultSet.getString("TABLE_SCHEM");
+				if (tableSchema != null) {
+					String normalized = tableSchema.toLowerCase();
+					if ("information_schema".equals(normalized) || "sys".equals(normalized) || "pg_catalog".equals(normalized)) {
+						continue;
+					}
+				}
+				String tableName = resultSet.getString("TABLE_NAME");
 				Map<String, Object> table = new LinkedHashMap<>();
-				table.put("name", resultSet.getString("TABLE_NAME"));
-				table.put("columns", new ArrayList<Map<String, String>>());
+				table.put("name", tableName);
+				List<Map<String, String>> columns = new ArrayList<>();
+				try (java.sql.ResultSet cols = meta.getColumns(catalog, tableSchema, tableName, "%")) {
+					while (cols.next() && columns.size() < COLUMN_LIMIT) {
+						Map<String, String> column = new LinkedHashMap<>();
+						column.put("name", cols.getString("COLUMN_NAME"));
+						column.put("type", cols.getString("TYPE_NAME"));
+						String remark = cols.getString("REMARKS");
+						if (remark != null && !remark.isEmpty()) {
+							column.put("comment", remark);
+						}
+						columns.add(column);
+					}
+				}
+				table.put("columns", columns);
 				tables.add(table);
 			}
 		}

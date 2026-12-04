@@ -145,7 +145,8 @@ export MAGIC_API_AI_API_KEY=sk-xxxxxxxx
 
 # 示例项目
 
-- [magic-api-example](https://gitee.com/ssssssss-team/magic-api-example)
+- **本仓库可运行宿主**（Boot 2.7 + H2 + AI / DashScope）：[`examples/magic-api-ai-demo`](examples/magic-api-ai-demo/README.md)
+- 上游官方示例：[magic-api-example](https://gitee.com/ssssssss-team/magic-api-example)
 
 # 项目截图
 | ![整体截图](https://images.gitee.com/uploads/images/2021/0711/105714_c1cacf2c_297689.png "整体截图") | ![代码提示](https://images.gitee.com/uploads/images/2021/0711/110448_11b6626b_297689.gif "代码提示") |

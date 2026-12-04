@@ -1,0 +1,17 @@
+# Activate with: --spring.profiles.active=mysql
+# or combine: --spring.profiles.active=mysql,dashscope
+# Start DB first: docker compose -f docker-compose.yml up -d
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://127.0.0.1:3306/magic_api_ai_demo?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: magic
+    password: magic
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema-mysql.sql
+      data-locations: classpath:data.sql
+  h2:
+    console:
+      enabled: false

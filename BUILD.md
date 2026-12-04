@@ -52,3 +52,6 @@ The Maven Enforcer plugin requires `[17,22)` so accidental builds on JDK 8/11/22
 | `magic-api-servlet-jakarta` | jakarta.servlet bridge | release 17 (Jakarta Servlet 6) |
 | `magic-api-plugins/*` | Optional plugins | release 17; springdoc needs Jakarta |
 | `magic-api-spring-boot-starter` | Boot auto-config | release 17 |
+| `examples/magic-api-ai-demo` | Boot 2.7 runnable host + AI | JDK 17–21; use `-Dskip.npm=true` |
+
+Runnable demo (H2 / optional MySQL + DashScope profile): see [`examples/magic-api-ai-demo/README.md`](examples/magic-api-ai-demo/README.md).
