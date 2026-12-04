@@ -16,6 +16,7 @@ import org.ssssssss.magicapi.ai.service.AiRateLimiter;
 import org.ssssssss.magicapi.ai.service.AiService;
 import org.ssssssss.magicapi.ai.service.AiServiceManager;
 import org.ssssssss.magicapi.ai.service.ApiCreateService;
+import org.ssssssss.magicapi.ai.service.CatalogExportService;
 import org.ssssssss.magicapi.ai.service.CrudDraftService;
 import org.ssssssss.magicapi.ai.service.DatasourceSchemaService;
 import org.ssssssss.magicapi.ai.service.ScriptQueryService;
@@ -274,6 +275,87 @@ public class MagicAiController extends MagicController implements MagicException
             logger.warn("发布 CRUD 草稿失败: {}", e.getMessage());
             return new JsonBean<>(-1, e.getMessage());
         }
+    }
+
+    /**
+     * Batch API catalog preview (Markdown + OpenAPI Swagger 2.0 + LLM context). Upstream #127.
+     * Optional body: {@code groups}/{@code groupIds}, {@code title}, {@code prefix}, {@code basePath}, {@code includeExamples}.
+     */
+    @PostMapping("/ai/catalog")
+    @ResponseBody
+    @Valid(authorization = Authorization.VIEW)
+    public JsonBean<Map<String, Object>> catalogPreview(@RequestBody(required = false) Map<String, Object> body) {
+        try {
+            return new JsonBean<>(CatalogExportService.get().preview(configuration, body));
+        } catch (Exception e) {
+            logger.warn("预览 API 目录失败: {}", e.getMessage());
+            return new JsonBean<>(-1, e.getMessage());
+        }
+    }
+
+    /**
+     * Download full-project (or group-filtered) Markdown catalog.
+     */
+    @PostMapping("/ai/catalog/markdown")
+    @Valid(authorization = Authorization.DOWNLOAD)
+    public ResponseEntity<byte[]> catalogMarkdown(@RequestBody(required = false) Map<String, Object> body) {
+        try {
+            byte[] bytes = CatalogExportService.get().markdownBytes(configuration, body);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"magic-api-catalog.md\"")
+                    .contentType(new MediaType("text", "markdown", java.nio.charset.StandardCharsets.UTF_8))
+                    .body(bytes);
+        } catch (Exception e) {
+            logger.warn("导出 Markdown 目录失败: {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .contentType(MediaType.TEXT_PLAIN)
+                    .body(messageBytes(e));
+        }
+    }
+
+    /**
+     * Download Swagger 2.0 OpenAPI JSON (same document flavor as swagger/springdoc plugins).
+     */
+    @PostMapping("/ai/catalog/openapi")
+    @Valid(authorization = Authorization.DOWNLOAD)
+    public ResponseEntity<byte[]> catalogOpenApi(@RequestBody(required = false) Map<String, Object> body) {
+        try {
+            byte[] bytes = CatalogExportService.get().openApiBytes(configuration, body);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"magic-api-openapi.json\"")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(bytes);
+        } catch (Exception e) {
+            logger.warn("导出 OpenAPI 目录失败: {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .contentType(MediaType.TEXT_PLAIN)
+                    .body(messageBytes(e));
+        }
+    }
+
+    /**
+     * Download AI context pack zip: README + catalog.md + context.md + openapi.json.
+     */
+    @PostMapping("/ai/catalog/context-pack")
+    @Valid(authorization = Authorization.DOWNLOAD)
+    public ResponseEntity<byte[]> catalogContextPack(@RequestBody(required = false) Map<String, Object> body) {
+        try {
+            byte[] zip = CatalogExportService.get().contextPackZip(configuration, body);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"magic-api-context-pack.zip\"")
+                    .contentType(new MediaType("application", "zip"))
+                    .body(zip);
+        } catch (Exception e) {
+            logger.warn("导出 AI context pack 失败: {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .contentType(MediaType.TEXT_PLAIN)
+                    .body(messageBytes(e));
+        }
+    }
+
+    private static byte[] messageBytes(Exception e) {
+        String msg = e.getMessage() == null ? "导出失败" : e.getMessage();
+        return msg.getBytes(java.nio.charset.StandardCharsets.UTF_8);
     }
 
     private ResponseEntity<JsonBean<AiChatResponse>> rejectIfRateLimited(MagicHttpServletRequest httpRequest) {
