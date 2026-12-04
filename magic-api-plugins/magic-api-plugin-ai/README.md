@@ -104,6 +104,23 @@ magic-api:
 
 `GET /ai/status` 返回 `enabled`、`provider`、`model`、`apiKeyConfigured`（布尔，不回传密钥）等运维字段。未配置提供商时 chat 接口返回 HTTP 400；chat/query 超限返回 HTTP 429。
 
+### 远程推送（环境晋升）
+
+AI 面板在「新建接口 → 在线试调」后可打开「推送到远端」。配置读取 `GET {web}/ai/push/config`（需 `PUSH` 权限，不回传密钥），实际推送仍走工作台 `POST {web}/push`，并受 `magic-api.push.*` SSRF 白名单约束：
+
+```yaml
+magic-api:
+  secret-key: "change-me-on-remote"   # 远端校验用；本机出站也要填这个值
+  push-path: /_magic-api-sync
+  push:
+    https-only: true
+    allowed-hosts:
+      - staging.example.com
+    allow-private-targets: false
+```
+
+`allowed-hosts` 为空时出站推送禁用，面板会显示明确提示；目标主机不在列表中时前后端都会拒绝。
+
 ### Schema 注入（表白名单 / Redis key 采样）
 
 默认把已加载库的表字段注入 AI 提示词。生产环境建议收紧：
