@@ -7,6 +7,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MagicAiPropertiesTest {
@@ -17,6 +18,17 @@ class MagicAiPropertiesTest {
 		assertFalse(props.isLockAfterPublish());
 		props.setLockAfterPublish(true);
 		assertTrue(props.isLockAfterPublish());
+	}
+
+	@Test
+	void sessionStoreDefaultsDisabled() {
+		MagicAiProperties props = new MagicAiProperties();
+		assertNotNull(props.getSessionStore());
+		assertFalse(props.getSessionStore().isEnabled());
+		assertEquals(30, props.getSessionStore().getMaxSessions());
+		assertEquals(".magic-ai-sessions", props.getSessionStore().getDirectory());
+		props.getSessionStore().setEnabled(true);
+		assertTrue(props.getSessionStore().isEnabled());
 	}
 
 

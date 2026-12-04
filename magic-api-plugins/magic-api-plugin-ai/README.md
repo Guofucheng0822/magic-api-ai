@@ -35,6 +35,11 @@ magic-api:
     read-timeout-ms: 60000
     # 可选：/ai/create 与 /ai/crud/publish 成功后锁定「AI生成」分组（默认 false）
     lock-after-publish: false
+    # 可选：服务端会话存储（默认 false；开启后 /ai/sessions* 可用，控制台仍保留 localStorage 兜底）
+    session-store:
+      enabled: false
+      max-sessions: 30
+      directory: .magic-ai-sessions
     rate-limit:
       enabled: true
       capacity: 20
@@ -106,7 +111,20 @@ magic-api:
     model: deepseek-chat
 ```
 
-`GET /ai/status` 返回 `enabled`、`provider`、`model`、`apiKeyConfigured`（布尔，不回传密钥）等运维字段，并附带已注册数据源的安全摘要：`datasources[]`（`key` / `name` / `reachable` / `poolType` / 可选 `pool` 计数）、`datasourcesHealthy`、`reconnectGuidance`。**不会**回传密码、用户名或 JDBC URL；错误信息会脱敏。未配置提供商时 chat 接口返回 HTTP 400；chat/query 超限返回 HTTP 429。
+`GET /ai/status` 返回 `enabled`、`provider`、`model`、`apiKeyConfigured`（布尔，不回传密钥）等运维字段，并附带已注册数据源的安全摘要：`datasources[]`（`key` / `name` / `reachable` / `poolType` / 可选 `pool` 计数）、`datasourcesHealthy`、`reconnectGuidance`，以及 `sessionStoreEnabled` / `sessionStoreMaxSessions`。**不会**回传密码、用户名或 JDBC URL；错误信息会脱敏。未配置提供商时 chat 接口返回 HTTP 400；chat/query 超限返回 HTTP 429。
+
+### 可选：服务端 AI 会话存储
+
+默认关闭（安全升级）。开启后，对话历史按登录用户写入 Magic API workspace（文件或 DatabaseResource 均可）下的 `{directory}/{owner}/{id}.json`，仅存与控制台 localStorage 相同的 `role` / `content`（不含额外密钥）。接口：
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `{web}/ai/sessions` | 列出当前用户会话 |
+| PUT | `{web}/ai/sessions` | 全量同步 `{ "sessions": [...] }` |
+| POST | `{web}/ai/sessions` | 创建/更新单条 |
+| GET / DELETE | `{web}/ai/sessions/{id}` | 读取 / 删除 |
+
+未开启时上述接口返回 400；控制台继续只用 `localStorage`。
 
 ### 长闲置断连（upstream #114）与连接池校验
 

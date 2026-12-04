@@ -395,6 +395,7 @@ const crudStatus = ref('')
 const catalogBusy = ref(false)
 const messages = ref(readJson(CURRENT_KEY, []))
 const sessions = ref(readJson(HISTORY_KEY, []))
+const sessionStoreEnabled = ref(false)
 const showHistory = ref(false)
 const editingId = ref(null)
 const editingTitle = ref('')
@@ -446,8 +447,43 @@ const availableModels = computed(() => {
     return found && found.models ? found.models : []
 })
 
+const normalizeRemoteSessions = (list) => {
+    if (!Array.isArray(list)) {
+        return []
+    }
+    return list.map(item => ({
+        id: item && item.id != null ? item.id : Date.now(),
+        title: item && item.title ? String(item.title) : '',
+        updatedAt: item && item.updatedAt ? Number(item.updatedAt) : Date.now(),
+        messages: Array.isArray(item && item.messages)
+            ? item.messages.map(m => ({ role: m.role, content: m.content }))
+            : []
+    })).slice(0, 30)
+}
+
+const loadRemoteSessions = () => {
+    if (!sessionStoreEnabled.value) {
+        return
+    }
+    props.request.sendGet('/ai/sessions').success(data => {
+        const remote = normalizeRemoteSessions(data)
+        if (remote.length) {
+            sessions.value = remote
+            persistSessionsLocalOnly()
+        }
+    }).error(() => { /* keep localStorage fallback */ })
+}
+
 // 从后端加载已配置的提供商列表，并恢复本地选择
 const loadAiConfig = () => {
+    props.request.sendGet('/ai/status').success(status => {
+        sessionStoreEnabled.value = !!(status && status.sessionStoreEnabled)
+        if (sessionStoreEnabled.value) {
+            loadRemoteSessions()
+        }
+    }).error(() => {
+        sessionStoreEnabled.value = false
+    })
     props.request.sendJson('/ai/config/get', {}).success(data => {
         if (Array.isArray(data)) {
             configuredProviders.value = data
@@ -506,10 +542,38 @@ watch(messages, (value) => {
     } catch (e) { /* ignore */ }
 }, { deep: true })
 
-const persistSessions = () => {
+const persistSessionsLocalOnly = () => {
     try {
         localStorage.setItem(HISTORY_KEY, JSON.stringify(sessions.value.slice(0, 30)))
     } catch (e) { /* ignore */ }
+}
+
+const syncSessionsToServer = () => {
+    if (!sessionStoreEnabled.value) {
+        return
+    }
+    const payload = {
+        sessions: sessions.value.slice(0, 30).map(item => ({
+            id: String(item.id),
+            title: item.title || '',
+            updatedAt: item.updatedAt || Date.now(),
+            messages: (item.messages || []).map(m => ({ role: m.role, content: m.content }))
+        }))
+    }
+    const token = localStorage.getItem('magic-token') || 'unauthorization'
+    fetch(getBaseURL() + '/ai/sessions', {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json',
+            'magic-token': token
+        },
+        body: JSON.stringify(payload)
+    }).catch(() => { /* localStorage remains fallback */ })
+}
+
+const persistSessions = () => {
+    persistSessionsLocalOnly()
+    syncSessionsToServer()
 }
 
 const archiveCurrent = () => {
@@ -520,6 +584,7 @@ const archiveCurrent = () => {
     sessions.value.unshift({
         id: Date.now(),
         title,
+        updatedAt: Date.now(),
         messages: list.map(item => ({ role: item.role, content: item.content }))
     })
     sessions.value = sessions.value.slice(0, 30)
@@ -573,7 +638,16 @@ const deleteFromMenu = () => {
         if (editingId.value === session.id) {
             editingId.value = null
         }
-        persistSessions()
+        persistSessionsLocalOnly()
+        if (sessionStoreEnabled.value) {
+            const token = localStorage.getItem('magic-token') || 'unauthorization'
+            fetch(getBaseURL() + '/ai/sessions/' + encodeURIComponent(String(session.id)), {
+                method: 'DELETE',
+                headers: { 'magic-token': token }
+            }).catch(() => { /* ignore */ })
+        } else {
+            persistSessions()
+        }
     })
 }
 
@@ -599,6 +673,7 @@ const saveTitle = (session) => {
         return
     }
     session.title = title
+    session.updatedAt = Date.now()
     persistSessions()
 }
 

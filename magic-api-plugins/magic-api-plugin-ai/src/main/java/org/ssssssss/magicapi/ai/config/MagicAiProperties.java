@@ -84,6 +84,12 @@ public class MagicAiProperties {
     private boolean lockAfterPublish = false;
 
     /**
+     * Optional server-side AI chat session store (workspace resource files).
+     * Default off so upgrades keep browser {@code localStorage} only.
+     */
+    private SessionStoreConfig sessionStore = new SessionStoreConfig();
+
+    /**
      * 获取有效的提供商配置。
      * 如果配置了 providers map 则直接返回；
      * 否则从旧的单提供商字段合成一个单条目 map，实现向下兼容。
@@ -208,6 +214,60 @@ public class MagicAiProperties {
 
     public void setLockAfterPublish(boolean lockAfterPublish) {
         this.lockAfterPublish = lockAfterPublish;
+    }
+
+    public SessionStoreConfig getSessionStore() {
+        return sessionStore;
+    }
+
+    public void setSessionStore(SessionStoreConfig sessionStore) {
+        this.sessionStore = sessionStore == null ? new SessionStoreConfig() : sessionStore;
+    }
+
+    /**
+     * Optional persistence for AI console chat history under the Magic API workspace.
+     */
+    public static class SessionStoreConfig {
+
+        /**
+         * When false (default), {@code /ai/sessions*} returns 400 and the console keeps localStorage only.
+         */
+        private boolean enabled = false;
+
+        /**
+         * Max sessions retained per owner (same ballpark as the console localStorage cap).
+         */
+        private int maxSessions = 30;
+
+        /**
+         * Directory name under the Magic API workspace root (file or DatabaseResource).
+         * Must be a single path segment (no {@code /} or {@code ..}).
+         */
+        private String directory = ".magic-ai-sessions";
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public int getMaxSessions() {
+            return maxSessions;
+        }
+
+        public void setMaxSessions(int maxSessions) {
+            this.maxSessions = maxSessions <= 0 ? 30 : maxSessions;
+        }
+
+        public String getDirectory() {
+            return directory;
+        }
+
+        public void setDirectory(String directory) {
+            this.directory = directory == null || directory.trim().isEmpty() ? ".magic-ai-sessions" : directory.trim();
+        }
     }
 
     /**
