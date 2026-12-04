@@ -189,11 +189,13 @@ magic-api:
 
 - 二次开发步骤与验证清单：[docs/使用指南.md](docs/使用指南.md)
 - 插件能力与改动说明：[docs/本仓库改动说明.md](docs/本仓库改动说明.md)、[`magic-api-plugins/magic-api-plugin-ai/README.md`](magic-api-plugins/magic-api-plugin-ai/README.md)
+- 内置 AI Skills 目录（匹配规则 / 如何新增 / Cursor 片段）：[docs/AI技能目录.md](docs/AI技能目录.md)
 
 # 文档/演示
 
 - 本 fork 使用指南（构建、AI 接入、验证）：[docs/使用指南.md](docs/使用指南.md)
 - 本 fork 相对官方改动：[docs/本仓库改动说明.md](docs/本仓库改动说明.md)
+- 本 fork AI Skills 目录：[docs/AI技能目录.md](docs/AI技能目录.md)
 - 文档地址：[https://ssssssss.org](https://ssssssss.org)
 - 在线演示：[https://magic-api.ssssssss.org.cn](https://magic-api.ssssssss.org.cn)
 
