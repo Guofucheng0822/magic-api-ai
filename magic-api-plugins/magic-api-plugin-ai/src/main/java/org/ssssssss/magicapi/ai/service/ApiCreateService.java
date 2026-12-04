@@ -7,6 +7,7 @@ import org.ssssssss.magicapi.core.exception.MagicAPIException;
 import org.ssssssss.magicapi.core.model.ApiInfo;
 import org.ssssssss.magicapi.core.model.DataType;
 import org.ssssssss.magicapi.core.model.Group;
+import org.ssssssss.magicapi.core.model.Option;
 import org.ssssssss.magicapi.core.model.Parameter;
 import org.ssssssss.magicapi.core.model.TreeNode;
 import org.ssssssss.magicapi.core.service.MagicResourceService;
@@ -52,7 +53,9 @@ public class ApiCreateService {
 		String method = cleanMethod(text(body.get("method")));
 		MagicResourceService resourceService = MagicConfiguration.getMagicResourceService();
 		String groupId = ensureGroup(resourceService);
-		ApiInfo api = saveNew(resourceService, groupId, name, path, method, script, text(body.get("description")), parameters(body.get("parameters")));
+		String description = AiProvenance.stampDescription(text(body.get("description")));
+		List<Option> options = AiProvenance.stampOptions(body);
+		ApiInfo api = saveNew(resourceService, groupId, name, path, method, script, description, parameters(body.get("parameters")), options);
 		Map<String, String> result = new LinkedHashMap<>();
 		result.put("id", api.getId());
 		result.put("name", api.getName());
@@ -62,6 +65,11 @@ public class ApiCreateService {
 		result.put("groupName", GROUP_NAME);
 		result.put("groupPath", GROUP_PATH);
 		result.put("requestPath", buildRequestPath(GROUP_PATH, api.getPath()));
+		result.put(AiProvenance.OPTION_AI_GENERATED, "true");
+		String createdAt = optionValue(api, AiProvenance.OPTION_AI_CREATED_AT);
+		if (createdAt != null) {
+			result.put(AiProvenance.OPTION_AI_CREATED_AT, createdAt);
+		}
 		return result;
 	}
 
@@ -76,7 +84,7 @@ public class ApiCreateService {
 		return path;
 	}
 
-	private ApiInfo saveNew(MagicResourceService resourceService, String groupId, String name, String path, String method, String script, String description, List<Parameter> parameters) {
+	private ApiInfo saveNew(MagicResourceService resourceService, String groupId, String name, String path, String method, String script, String description, List<Parameter> parameters, List<Option> options) {
 		RuntimeException last = null;
 		for (int i = 0; i < 20; i++) {
 			ApiInfo api = new ApiInfo();
@@ -87,6 +95,7 @@ public class ApiCreateService {
 			api.setGroupId(groupId);
 			api.setDescription(description);
 			api.setParameters(parameters);
+			api.setOption(options);
 			try {
 				if (resourceService.saveFile(api)) {
 					return api;
@@ -100,6 +109,18 @@ public class ApiCreateService {
 			}
 		}
 		throw last == null ? new MagicAPIException("保存失败") : last;
+	}
+
+	private static String optionValue(ApiInfo api, String key) {
+		if (api == null || api.getOptions() == null) {
+			return null;
+		}
+		for (Option option : api.getOptions()) {
+			if (option != null && key.equals(option.getName())) {
+				return option.getValue() == null ? null : String.valueOf(option.getValue());
+			}
+		}
+		return null;
 	}
 
 	private static boolean isConflict(RuntimeException e) {
