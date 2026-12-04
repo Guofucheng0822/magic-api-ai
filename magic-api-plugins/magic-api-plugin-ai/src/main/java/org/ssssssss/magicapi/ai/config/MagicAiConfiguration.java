@@ -9,6 +9,7 @@ import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.ssssssss.magicapi.ai.service.AiRateLimiter;
 import org.ssssssss.magicapi.ai.service.AiServiceManager;
+import org.ssssssss.magicapi.ai.service.AiSessionStore;
 import org.ssssssss.magicapi.ai.web.MagicAiController;
 import org.ssssssss.magicapi.core.config.MagicAPIProperties;
 import org.ssssssss.magicapi.core.config.MagicPluginConfiguration;
@@ -56,8 +57,9 @@ public class MagicAiConfiguration implements MagicPluginConfiguration {
         AiServiceManager manager = aiServiceManager();
         AiRateLimiter limiter = aiRateLimiter();
         return (mapping, configuration) -> {
-            mapping.registerController(new MagicAiController(configuration, manager, limiter, magicApiProperties));
-            logger.info("AI Coding 控制器已注册");
+            AiSessionStore sessionStore = new AiSessionStore(properties.getSessionStore(), configuration.getWorkspace());
+            mapping.registerController(new MagicAiController(configuration, manager, limiter, magicApiProperties, sessionStore));
+            logger.info("AI Coding 控制器已注册 (session-store.enabled={})", properties.getSessionStore().isEnabled());
         };
     }
 }

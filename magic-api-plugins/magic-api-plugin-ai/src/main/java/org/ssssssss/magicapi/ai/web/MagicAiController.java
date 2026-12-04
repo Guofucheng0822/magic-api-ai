@@ -11,11 +11,13 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.ssssssss.magicapi.ai.model.AiChatRequest;
 import org.ssssssss.magicapi.ai.model.AiChatResponse;
+import org.ssssssss.magicapi.ai.model.AiSession;
 import org.ssssssss.magicapi.ai.service.AiConfigurationException;
 import org.ssssssss.magicapi.ai.service.AiPushConfig;
 import org.ssssssss.magicapi.ai.service.AiRateLimiter;
 import org.ssssssss.magicapi.ai.service.AiService;
 import org.ssssssss.magicapi.ai.service.AiServiceManager;
+import org.ssssssss.magicapi.ai.service.AiSessionStore;
 import org.ssssssss.magicapi.ai.service.ApiCreateService;
 import org.ssssssss.magicapi.ai.service.CatalogExportService;
 import org.ssssssss.magicapi.ai.service.CrudDraftService;
@@ -52,6 +54,7 @@ public class MagicAiController extends MagicController implements MagicException
     private final AiServiceManager aiServiceManager;
     private final AiRateLimiter rateLimiter;
     private final MagicAPIProperties magicApiProperties;
+    private final AiSessionStore sessionStore;
 
     private final ExecutorService executor = Executors.newCachedThreadPool();
 
@@ -60,11 +63,13 @@ public class MagicAiController extends MagicController implements MagicException
     public MagicAiController(MagicConfiguration configuration,
                              AiServiceManager aiServiceManager,
                              AiRateLimiter rateLimiter,
-                             MagicAPIProperties magicApiProperties) {
+                             MagicAPIProperties magicApiProperties,
+                             AiSessionStore sessionStore) {
         super(configuration);
         this.aiServiceManager = aiServiceManager;
         this.rateLimiter = rateLimiter;
         this.magicApiProperties = magicApiProperties;
+        this.sessionStore = sessionStore;
     }
 
     /**
@@ -76,6 +81,11 @@ public class MagicAiController extends MagicController implements MagicException
     public JsonBean<Map<String, Object>> status() {
         Map<String, Object> payload = new LinkedHashMap<>(aiServiceManager.getStatus());
         payload.putAll(DatasourceStatusHints.summarize(configuration.getMagicDynamicDataSource()));
+        if (sessionStore != null) {
+            payload.putAll(sessionStore.describeStatus());
+        } else {
+            payload.put("sessionStoreEnabled", false);
+        }
         return new JsonBean<>(payload);
     }
 
@@ -371,6 +381,108 @@ public class MagicAiController extends MagicController implements MagicException
                     .contentType(MediaType.TEXT_PLAIN)
                     .body(messageBytes(e));
         }
+    }
+
+    /**
+     * List AI chat sessions for the current user (optional server store).
+     */
+    @GetMapping("/ai/sessions")
+    @ResponseBody
+    @Valid
+    public JsonBean<List<AiSession>> listSessions(MagicHttpServletRequest httpRequest) {
+        try {
+            return new JsonBean<>(sessionStore.list(sessionOwner(httpRequest)));
+        } catch (IllegalStateException e) {
+            return new JsonBean<>(400, e.getMessage());
+        } catch (Exception e) {
+            logger.warn("列出 AI 会话失败: {}", e.getMessage());
+            return new JsonBean<>(-1, e.getMessage());
+        }
+    }
+
+    /**
+     * Replace all sessions for the current user (console sync; capped by maxSessions).
+     */
+    @PutMapping("/ai/sessions")
+    @ResponseBody
+    @Valid
+    public JsonBean<List<AiSession>> replaceSessions(@RequestBody(required = false) Map<String, Object> body,
+                                                     MagicHttpServletRequest httpRequest) {
+        try {
+            List<AiSession> sessions = body == null ? null : objectMapper.convertValue(body.get("sessions"),
+                    objectMapper.getTypeFactory().constructCollectionType(List.class, AiSession.class));
+            return new JsonBean<>(sessionStore.replaceAll(sessionOwner(httpRequest), sessions));
+        } catch (IllegalStateException e) {
+            return new JsonBean<>(400, e.getMessage());
+        } catch (Exception e) {
+            logger.warn("同步 AI 会话失败: {}", e.getMessage());
+            return new JsonBean<>(-1, e.getMessage());
+        }
+    }
+
+    /**
+     * Create or upsert one session.
+     */
+    @PostMapping("/ai/sessions")
+    @ResponseBody
+    @Valid
+    public JsonBean<AiSession> saveSession(@RequestBody AiSession body, MagicHttpServletRequest httpRequest) {
+        try {
+            return new JsonBean<>(sessionStore.save(sessionOwner(httpRequest), body == null ? new AiSession() : body));
+        } catch (IllegalStateException e) {
+            return new JsonBean<>(400, e.getMessage());
+        } catch (Exception e) {
+            logger.warn("保存 AI 会话失败: {}", e.getMessage());
+            return new JsonBean<>(-1, e.getMessage());
+        }
+    }
+
+    @GetMapping("/ai/sessions/{id}")
+    @ResponseBody
+    @Valid
+    public JsonBean<AiSession> getSession(@PathVariable("id") String id, MagicHttpServletRequest httpRequest) {
+        try {
+            AiSession session = sessionStore.get(sessionOwner(httpRequest), id);
+            if (session == null) {
+                return new JsonBean<>(404, "会话不存在");
+            }
+            return new JsonBean<>(session);
+        } catch (IllegalStateException e) {
+            return new JsonBean<>(400, e.getMessage());
+        } catch (Exception e) {
+            logger.warn("读取 AI 会话失败: {}", e.getMessage());
+            return new JsonBean<>(-1, e.getMessage());
+        }
+    }
+
+    @DeleteMapping("/ai/sessions/{id}")
+    @ResponseBody
+    @Valid
+    public JsonBean<Boolean> deleteSession(@PathVariable("id") String id, MagicHttpServletRequest httpRequest) {
+        try {
+            return new JsonBean<>(sessionStore.delete(sessionOwner(httpRequest), id));
+        } catch (IllegalStateException e) {
+            return new JsonBean<>(400, e.getMessage());
+        } catch (Exception e) {
+            logger.warn("删除 AI 会话失败: {}", e.getMessage());
+            return new JsonBean<>(-1, e.getMessage());
+        }
+    }
+
+    private String sessionOwner(MagicHttpServletRequest request) {
+        if (request != null) {
+            Object userAttr = request.getAttribute(Constants.ATTRIBUTE_MAGIC_USER);
+            if (userAttr instanceof MagicUser) {
+                MagicUser user = (MagicUser) userAttr;
+                if (user.getUsername() != null && !user.getUsername().trim().isEmpty()) {
+                    return user.getUsername().trim();
+                }
+                if (user.getId() != null && !user.getId().trim().isEmpty()) {
+                    return user.getId().trim();
+                }
+            }
+        }
+        return "anonymous";
     }
 
     private static byte[] messageBytes(Exception e) {
