@@ -91,6 +91,11 @@ public class RedisResource extends KeyValueResource {
 	}
 
 	@Override
+	public void invalidate() {
+		this.cachedContent.entrySet().removeIf(entry -> entry.getKey().startsWith(path));
+	}
+
+	@Override
 	protected Function<String, Resource> mappedFunction() {
 		return (it) -> new RedisResource(this.redisTemplate, it, readonly, this);
 	}
