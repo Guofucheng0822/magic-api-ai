@@ -15,7 +15,7 @@
 2. A single `maven.compiler.release=17` across the reactor is simpler than mixed 8/17 outputs.
 3. Downstream AI work on this fork is expected to run on modern JDKs.
 
-Spring Boot BOM for most modules remains **2.4.5** (javax / Java EE servlet path). The jakarta servlet module is for Spring Boot 3 / Jakarta EE consumers and keeps its own Boot 3-oriented APIs. Prefer a Boot version that officially supports your runtime JDK when embedding the starter (e.g. Boot 2.7+ on JDK 17, Boot 3.x with the jakarta artifact).
+Spring Boot BOM for the javax / Java EE servlet path is **2.7.18**. The jakarta servlet module is for Spring Boot 3 / Jakarta EE consumers and keeps its own Boot 3-oriented APIs. Prefer Boot 2.7+ on JDK 17 when embedding the javax starter; use Boot 3.x with the jakarta artifact for Jakarta hosts.
 
 ## Prerequisites
 

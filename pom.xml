@@ -29,10 +29,12 @@
         <developerConnection>scm:git:https://gitee.com/ssssssss-team/magic-api.git</developerConnection>
     </scm>
     <properties>
-        <spring-boot.version>2.4.5</spring-boot.version>
+        <!-- javax path stays on Boot 2.7.x; Boot 3 / Jakarta is a separate epic. -->
+        <spring-boot.version>2.7.18</spring-boot.version>
         <magic-script.version>1.9.0</magic-script.version>
-        <commons-compress.version>1.21</commons-compress.version>
-        <commons-io.version>2.7</commons-io.version>
+        <!-- Override older Boot-managed pins for known CVE-prone archive/IO libs. -->
+        <commons-compress.version>1.26.2</commons-compress.version>
+        <commons-io.version>2.15.1</commons-io.version>
         <commons-text.version>1.10.0</commons-text.version>
         <commons-beanutils.version>1.9.4</commons-beanutils.version>
         <jakarta.version>6.0.0</jakarta.version>
