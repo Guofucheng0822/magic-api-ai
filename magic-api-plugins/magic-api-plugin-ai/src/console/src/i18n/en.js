@@ -34,6 +34,10 @@ export default {
         testEmptyParams: 'This API has no declared parameters',
         testHint: 'Sends a real HTTP request to magic-api.prefix + group path (with Magic-Request-* debug headers). Lock only makes a resource read-only; remote push syncs APIs to another environment (not available in this panel).',
         testSuccess: 'Request finished',
-        testFailed: 'Request failed'
+        testFailed: 'Request failed',
+        crudTitle: 'CRUD drafts (unpublished)',
+        crudGenerate: 'Generate CRUD drafts',
+        crudDownload: 'Download .ms zip',
+        crudPublish: 'Save selected'
     }
 }

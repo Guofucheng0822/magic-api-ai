@@ -34,6 +34,10 @@ export default {
         testEmptyParams: '此接口没有声明参数',
         testHint: '对 magic-api.prefix + 分组路径发真实 HTTP 请求（含 Magic-Request-* 调试头）。「锁定」只是资源不可编辑；「远程推送」才是把接口同步到远端环境（本面板不提供推送）。',
         testSuccess: '请求完成',
-        testFailed: '请求失败'
+        testFailed: '请求失败',
+        crudTitle: 'CRUD 草稿（未发布）',
+        crudGenerate: '生成 CRUD 草稿',
+        crudDownload: '下载 .ms zip',
+        crudPublish: '保存选中'
     }
 }

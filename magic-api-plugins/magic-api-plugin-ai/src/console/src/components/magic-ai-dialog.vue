@@ -45,6 +45,37 @@
                     </div>
                 </div>
             </div>
+            <div v-if="crudDrafts" class="magic-ai-create-mask">
+                <div class="magic-ai-create magic-ai-create--crud">
+                    <div class="magic-ai-create-title">CRUD 草稿（未发布）</div>
+                    <div class="magic-ai-create-hint">
+                        来自 schema 的确定性模板（list/get/create/update{{ crudDrafts.includeDelete ? '/delete' : '' }}）。
+                        默认不发布；可下载 .ms zip，或确认后保存到「AI生成」分组（需 SAVE）。
+                    </div>
+                    <label class="magic-ai-crud-option">
+                        <input type="checkbox" v-model="crudIncludeDelete" @change="reloadCrudDrafts" />
+                        包含 DELETE
+                    </label>
+                    <div class="magic-ai-crud-list">
+                        <label v-for="(draft, index) in crudDrafts.drafts" :key="index" class="magic-ai-crud-item">
+                            <input type="checkbox" v-model="draft.selected" />
+                            <span class="magic-ai-crud-meta">{{ draft.method }} {{ draft.path }}</span>
+                            <span class="magic-ai-crud-name">{{ draft.name }}</span>
+                        </label>
+                    </div>
+                    <details v-if="crudPreview" class="magic-ai-crud-preview">
+                        <summary>预览脚本：{{ crudPreview.name }}</summary>
+                        <pre>{{ crudPreview.script }}</pre>
+                    </details>
+                    <div class="magic-ai-create-actions">
+                        <button type="button" class="magic-ai-create-save" @click="previewSelectedCrud" :disabled="crudBusy">预览选中</button>
+                        <button type="button" class="magic-ai-create-save" @click="downloadCrudZip" :disabled="crudBusy">下载 .ms zip</button>
+                        <button type="button" class="magic-ai-create-save" @click="publishSelectedCrud" :disabled="crudBusy">保存选中</button>
+                        <button type="button" class="magic-ai-create-cancel" @click="crudDrafts = null" :disabled="crudBusy">关闭</button>
+                    </div>
+                    <div v-if="crudStatus" class="magic-ai-test-status">{{ crudStatus }}</div>
+                </div>
+            </div>
             <div v-if="testForm" class="magic-ai-create-mask">
                 <div class="magic-ai-create magic-ai-create--test">
                     <div class="magic-ai-create-title">在线测试</div>
@@ -238,6 +269,7 @@
                     </div>
                     <div v-if="focusTable" class="magic-ai-focus">
                         <span>下一句带上表 {{ focusTable }}</span>
+                        <button type="button" @click="openCrudDrafts" :disabled="crudBusy">生成 CRUD 草稿</button>
                         <button type="button" @click="focusTable = ''">取消</button>
                     </div>
                     <div class="magic-ai-input-toolbar">
@@ -302,8 +334,14 @@ let popupWindow = null
 const lastError = ref(null)
 const recentSql = ref('')
 const focusTable = ref('')
+const focusDatasource = ref('default')
 const createForm = ref(null)
 const testForm = ref(null)
+const crudDrafts = ref(null)
+const crudIncludeDelete = ref(false)
+const crudPreview = ref(null)
+const crudBusy = ref(false)
+const crudStatus = ref('')
 const messages = ref(readJson(CURRENT_KEY, []))
 const sessions = ref(readJson(HISTORY_KEY, []))
 const showHistory = ref(false)
@@ -594,7 +632,8 @@ props.bus.$on('ai-focus-table', (table) => {
         return
     }
     focusTable.value = name
-    notify('下一句会带上表 ' + name)
+    focusDatasource.value = table && table.key ? String(table.key) : 'default'
+    notify('下一句会带上表 ' + name + '（可生成 CRUD 草稿）')
 })
 
 props.bus.$on('ai-run-result', (body) => {
@@ -1057,6 +1096,140 @@ const createApi = (code) => {
     createForm.value = { name, path: '/' + name, method: 'GET', parameters: suggestParams(code).join(','), script: code, saving: false }
 }
 
+const selectedCrudDrafts = () => {
+    if (!crudDrafts.value || !Array.isArray(crudDrafts.value.drafts)) {
+        return []
+    }
+    return crudDrafts.value.drafts.filter(d => d.selected)
+}
+
+const openCrudDrafts = () => {
+    if (!focusTable.value) {
+        props.modal.alert('请先在左侧数据源表结构中点选一张表')
+        return
+    }
+    loadCrudDrafts([focusTable.value])
+}
+
+const reloadCrudDrafts = () => {
+    const tables = crudDrafts.value && Array.isArray(crudDrafts.value.tables)
+        ? crudDrafts.value.tables
+        : (focusTable.value ? [focusTable.value] : [])
+    if (tables.length) {
+        loadCrudDrafts(tables)
+    }
+}
+
+const loadCrudDrafts = (tables) => {
+    crudBusy.value = true
+    crudStatus.value = ''
+    crudPreview.value = null
+    props.request.sendJson('/ai/crud/draft', {
+        datasource: focusDatasource.value || 'default',
+        tables,
+        includeDelete: !!crudIncludeDelete.value
+    }).success((data) => {
+        const drafts = (data && data.drafts ? data.drafts : []).map(d => ({
+            ...d,
+            selected: true
+        }))
+        crudDrafts.value = { ...data, drafts }
+        crudStatus.value = '已生成 ' + drafts.length + ' 条草稿（未发布）'
+    }).exception((code, message) => {
+        props.modal.alert(message || '生成 CRUD 草稿失败', 'CRUD 草稿')
+    }).error(() => {
+        props.modal.alert('生成 CRUD 草稿失败', 'CRUD 草稿')
+    }).end(() => {
+        crudBusy.value = false
+    })
+}
+
+const previewSelectedCrud = () => {
+    const selected = selectedCrudDrafts()
+    if (!selected.length) {
+        props.modal.alert('请至少选择一条草稿')
+        return
+    }
+    crudPreview.value = selected[0]
+}
+
+const downloadCrudZip = async () => {
+    const tables = crudDrafts.value && Array.isArray(crudDrafts.value.tables)
+        ? crudDrafts.value.tables
+        : (focusTable.value ? [focusTable.value] : [])
+    if (!tables.length) {
+        props.modal.alert('没有可下载的表')
+        return
+    }
+    crudBusy.value = true
+    crudStatus.value = '正在打包…'
+    try {
+        const token = localStorage.getItem('magic-token') || 'unauthorization'
+        const baseURL = (() => {
+            const path = window.location.pathname
+            const dir = path.endsWith('/') ? path.slice(0, -1) : path.substring(0, path.lastIndexOf('/'))
+            return window.location.origin + dir
+        })()
+        const resp = await fetch(baseURL + '/ai/crud/download', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'magic-token': token
+            },
+            body: JSON.stringify({
+                datasource: focusDatasource.value || 'default',
+                tables,
+                includeDelete: !!crudIncludeDelete.value
+            })
+        })
+        if (!resp.ok) {
+            const text = await resp.text()
+            throw new Error(text || ('HTTP ' + resp.status))
+        }
+        const blob = await resp.blob()
+        downloadBlob(blob, 'magic-crud-drafts.zip')
+        crudStatus.value = '已下载 magic-crud-drafts.zip'
+    } catch (e) {
+        props.modal.alert((e && e.message) || '下载失败', 'CRUD 草稿')
+        crudStatus.value = ''
+    } finally {
+        crudBusy.value = false
+    }
+}
+
+const publishSelectedCrud = () => {
+    const selected = selectedCrudDrafts()
+    if (!selected.length) {
+        props.modal.alert('请至少选择一条草稿')
+        return
+    }
+    crudBusy.value = true
+    crudStatus.value = '正在保存…'
+    props.request.sendJson('/ai/crud/publish', {
+        drafts: selected,
+        provider: activeProvider.value,
+        model: activeModel.value
+    }).success((data) => {
+        const count = data && data.createdCount != null ? data.createdCount : 0
+        const errors = data && Array.isArray(data.errors) ? data.errors : []
+        props.bus.$emit('load-resources')
+        crudStatus.value = '已保存 ' + count + ' 条' + (errors.length ? ('，失败 ' + errors.length) : '')
+        if (errors.length) {
+            props.modal.alert(errors.join('\n'), '部分保存失败')
+        } else {
+            notify('已保存 ' + count + ' 条 CRUD 接口到「AI生成」')
+        }
+    }).exception((code, message) => {
+        crudStatus.value = ''
+        props.modal.alert(message || '保存失败（需要 SAVE 权限）', 'CRUD 草稿')
+    }).error(() => {
+        crudStatus.value = ''
+        props.modal.alert('保存失败（需要 SAVE 权限）', 'CRUD 草稿')
+    }).end(() => {
+        crudBusy.value = false
+    })
+}
+
 const parseParamNames = (raw) => {
     if (!raw) return []
     return String(raw).split(/[,，\s]+/).map(s => s.trim()).filter(s => /^[A-Za-z_][\w]*$/.test(s))
@@ -1287,6 +1460,57 @@ defineExpose({ visible })
     width: 340px;
     max-height: calc(100% - 48px);
     overflow: auto;
+}
+.magic-ai-create--crud {
+    width: min(420px, calc(100% - 32px));
+    max-height: calc(100% - 48px);
+    overflow: auto;
+}
+.magic-ai-crud-option {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--main-color);
+}
+.magic-ai-crud-list {
+    max-height: 220px;
+    overflow: auto;
+    border: 1px solid var(--main-border-color);
+    border-radius: 6px;
+    padding: 4px;
+}
+.magic-ai-crud-item {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 8px;
+    align-items: center;
+    padding: 4px 6px;
+    font-size: 12px;
+    cursor: pointer;
+}
+.magic-ai-crud-item:hover {
+    background: var(--select-option-hover-background-color);
+}
+.magic-ai-crud-meta {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    opacity: 0.85;
+}
+.magic-ai-crud-name {
+    opacity: 0.7;
+}
+.magic-ai-crud-preview {
+    font-size: 12px;
+}
+.magic-ai-crud-preview pre {
+    max-height: 180px;
+    overflow: auto;
+    margin: 6px 0 0;
+    padding: 8px;
+    border-radius: 6px;
+    background: var(--code-background-color, rgba(0, 0, 0, 0.04));
+    white-space: pre-wrap;
+    word-break: break-word;
 }
 .magic-ai-create-path {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -1815,7 +2039,8 @@ defineExpose({ visible })
 .magic-ai-focus {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
     margin: 0 0 8px;
     padding: 4px 8px;
     border-radius: 4px;
@@ -1823,11 +2048,17 @@ defineExpose({ visible })
     color: var(--main-color);
     font-size: 12px;
 }
+.magic-ai-focus span {
+    flex: 1;
+    min-width: 120px;
+}
 .magic-ai-focus button {
-    border: none;
+    border: 1px solid var(--main-border-color);
     background: transparent;
     color: inherit;
     cursor: pointer;
+    border-radius: 4px;
+    padding: 2px 8px;
 }
 .magic-ai-input-area {
     border-top: 1px solid var(--main-border-color);
