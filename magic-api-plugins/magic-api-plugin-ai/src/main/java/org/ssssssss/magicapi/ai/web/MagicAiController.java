@@ -12,6 +12,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.ssssssss.magicapi.ai.model.AiChatRequest;
 import org.ssssssss.magicapi.ai.model.AiChatResponse;
 import org.ssssssss.magicapi.ai.service.AiConfigurationException;
+import org.ssssssss.magicapi.ai.service.AiPushConfig;
 import org.ssssssss.magicapi.ai.service.AiRateLimiter;
 import org.ssssssss.magicapi.ai.service.AiService;
 import org.ssssssss.magicapi.ai.service.AiServiceManager;
@@ -22,6 +23,7 @@ import org.ssssssss.magicapi.ai.service.DatasourceSchemaService;
 import org.ssssssss.magicapi.ai.service.ScriptQueryService;
 import org.ssssssss.magicapi.core.annotation.Valid;
 import org.ssssssss.magicapi.core.config.Constants;
+import org.ssssssss.magicapi.core.config.MagicAPIProperties;
 import org.ssssssss.magicapi.core.config.MagicConfiguration;
 import org.ssssssss.magicapi.core.context.MagicUser;
 import org.ssssssss.magicapi.core.interceptor.Authorization;
@@ -47,6 +49,7 @@ public class MagicAiController extends MagicController implements MagicException
 
     private final AiServiceManager aiServiceManager;
     private final AiRateLimiter rateLimiter;
+    private final MagicAPIProperties magicApiProperties;
 
     private final ExecutorService executor = Executors.newCachedThreadPool();
 
@@ -54,10 +57,12 @@ public class MagicAiController extends MagicController implements MagicException
 
     public MagicAiController(MagicConfiguration configuration,
                              AiServiceManager aiServiceManager,
-                             AiRateLimiter rateLimiter) {
+                             AiRateLimiter rateLimiter,
+                             MagicAPIProperties magicApiProperties) {
         super(configuration);
         this.aiServiceManager = aiServiceManager;
         this.rateLimiter = rateLimiter;
+        this.magicApiProperties = magicApiProperties;
     }
 
     /**
@@ -68,6 +73,17 @@ public class MagicAiController extends MagicController implements MagicException
     @Valid
     public JsonBean<Map<String, Object>> status() {
         return new JsonBean<>(aiServiceManager.getStatus());
+    }
+
+    /**
+     * Outbound push allowlist for the AI console (hosts / https-only / suggested target).
+     * Actual push still goes through workbench {@code POST /push} with {@code Authorization.PUSH}.
+     */
+    @GetMapping("/ai/push/config")
+    @ResponseBody
+    @Valid(authorization = Authorization.PUSH)
+    public JsonBean<Map<String, Object>> pushConfig() {
+        return new JsonBean<>(AiPushConfig.describe(magicApiProperties));
     }
 
     /**

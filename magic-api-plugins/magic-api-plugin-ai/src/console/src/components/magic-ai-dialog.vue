@@ -90,13 +90,54 @@
                         <span class="magic-ai-test-param-name">{{ param.name }}</span>
                         <input v-model="param.value" :placeholder="param.name" />
                     </div>
-                    <div class="magic-ai-create-hint">对 magic-api.prefix + 分组路径发真实 HTTP 请求（含 Magic-Request-* 调试头）。「锁定」只是资源不可编辑；「远程推送」才是把接口同步到远端环境（本面板不提供推送）。</div>
+                    <div class="magic-ai-create-hint">对 magic-api.prefix + 分组路径发真实 HTTP 请求（含 Magic-Request-* 调试头）。「锁定」只是资源不可编辑；「远程推送」把接口同步到远端环境（需配置 magic-api.push.allowed-hosts）。</div>
                     <div class="magic-ai-create-actions">
                         <button type="button" class="magic-ai-create-save" @click="submitOnlineTest" :disabled="testForm.running">{{ testForm.running ? '请求中…' : '发送请求' }}</button>
+                        <button type="button" class="magic-ai-create-save" @click="openRemotePushFromTest" :disabled="testForm.running || !testForm.id">推送到远端</button>
                         <button type="button" class="magic-ai-create-cancel" @click="testForm = null" :disabled="testForm.running">关闭</button>
                     </div>
                     <div v-if="testForm.status" class="magic-ai-test-status" :class="{ 'magic-ai-test-status--error': testForm.error }">{{ testForm.status }}</div>
                     <pre v-if="testForm.responseText != null" class="magic-ai-test-response">{{ testForm.responseText }}</pre>
+                </div>
+            </div>
+            <div v-if="pushForm" class="magic-ai-create-mask">
+                <div class="magic-ai-create magic-ai-create--push">
+                    <div class="magic-ai-create-title">远程推送</div>
+                    <div class="magic-ai-create-hint">
+                        资源：{{ pushForm.name || pushForm.id }}（{{ pushForm.method }} {{ pushForm.path || '' }}）
+                    </div>
+                    <div v-if="pushForm.configLoaded && !pushForm.enabled" class="magic-ai-test-status magic-ai-test-status--error">
+                        {{ pushForm.configMessage || '未配置 magic-api.push.allowed-hosts，出站推送已禁用' }}
+                    </div>
+                    <template v-if="pushForm.enabled">
+                        <label>允许主机</label>
+                        <select v-model="pushForm.host" @change="onPushHostChange">
+                            <option v-for="host in pushForm.allowedHosts" :key="host" :value="host">{{ host }}</option>
+                        </select>
+                        <label>目标 URL</label>
+                        <input v-model="pushForm.target" placeholder="https://host/_magic-api-sync" />
+                        <label>推送密钥</label>
+                        <input v-model="pushForm.secretKey" type="password" placeholder="远端 magic-api.secret-key" autocomplete="off" />
+                        <div class="magic-ai-create-hint">调用工作台 /push；主机须在 magic-api.push.allowed-hosts（默认 HTTPS、拒绝私网）。未在白名单会直接拒绝。</div>
+                    </template>
+                    <div class="magic-ai-create-actions">
+                        <button
+                            v-if="pushForm.enabled"
+                            type="button"
+                            class="magic-ai-create-save"
+                            @click="submitRemotePush('increment')"
+                            :disabled="pushForm.running"
+                        >{{ pushForm.running ? '推送中…' : '增量推送' }}</button>
+                        <button
+                            v-if="pushForm.enabled"
+                            type="button"
+                            class="magic-ai-create-save"
+                            @click="confirmFullRemotePush"
+                            :disabled="pushForm.running"
+                        >全量推送</button>
+                        <button type="button" class="magic-ai-create-cancel" @click="closeRemotePush" :disabled="pushForm.running">关闭</button>
+                    </div>
+                    <div v-if="pushForm.status" class="magic-ai-test-status" :class="{ 'magic-ai-test-status--error': pushForm.error }">{{ pushForm.status }}</div>
                 </div>
             </div>
             <div v-if="showHistory" class="magic-ai-history" @scroll="historyMenu = null">
@@ -308,6 +349,12 @@
 <script setup>
 import { ref, nextTick, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { displayUrl, joinRequestPath, runApiOnlineTest } from '../service/online-test.js'
+import {
+    buildSuggestedTarget,
+    emptyAllowlistMessage,
+    isHostAllowed,
+    notAllowlistedMessage
+} from '../service/remote-push.js'
 
 const props = defineProps({
     bus: Object,
@@ -338,6 +385,8 @@ const focusTable = ref('')
 const focusDatasource = ref('default')
 const createForm = ref(null)
 const testForm = ref(null)
+const pushForm = ref(null)
+const PUSH_SECRET_KEY = 'magic-ai-push-secret'
 const crudDrafts = ref(null)
 const crudIncludeDelete = ref(false)
 const crudPreview = ref(null)
@@ -1364,6 +1413,153 @@ const submitOnlineTest = () => {
     })
 }
 
+const closeRemotePush = () => {
+    pushForm.value = null
+}
+
+const onPushHostChange = () => {
+    const form = pushForm.value
+    if (!form || !form.host) return
+    form.target = buildSuggestedTarget(form.host, form.pushPath, form.httpsOnly)
+}
+
+const openRemotePushFromTest = () => {
+    const form = testForm.value
+    if (!form || !form.id) {
+        props.modal.alert('没有可推送的接口')
+        return
+    }
+    openRemotePush({
+        id: form.id,
+        name: form.name,
+        method: form.method,
+        path: form.relativePath
+    })
+}
+
+const openRemotePush = (resource) => {
+    if (!resource || !resource.id) {
+        props.modal.alert('没有可推送的接口')
+        return
+    }
+    testForm.value = null
+    pushForm.value = {
+        id: resource.id,
+        name: resource.name || resource.id,
+        method: resource.method || '',
+        path: resource.path || '',
+        configLoaded: false,
+        enabled: false,
+        allowedHosts: [],
+        host: '',
+        pushPath: '/_magic-api-sync',
+        httpsOnly: true,
+        target: '',
+        secretKey: localStorage.getItem(PUSH_SECRET_KEY) || '',
+        configMessage: '',
+        running: false,
+        status: null,
+        error: false
+    }
+    props.request.sendGet('/ai/push/config').success((data) => {
+        const form = pushForm.value
+        if (!form) return
+        form.configLoaded = true
+        const hosts = data && Array.isArray(data.allowedHosts) ? data.allowedHosts : []
+        form.enabled = !!(data && data.enabled && hosts.length)
+        form.allowedHosts = hosts
+        form.pushPath = (data && data.pushPath) || '/_magic-api-sync'
+        form.httpsOnly = !(data && data.httpsOnly === false)
+        form.configMessage = (data && data.message) || emptyAllowlistMessage()
+        if (form.enabled) {
+            form.host = hosts[0]
+            form.target = (data && data.suggestedTarget) || buildSuggestedTarget(form.host, form.pushPath, form.httpsOnly)
+        } else {
+            form.status = form.configMessage
+            form.error = true
+        }
+    }).exception((code, message) => {
+        const form = pushForm.value
+        if (!form) return
+        form.configLoaded = true
+        form.enabled = false
+        form.status = message || '无法读取推送配置（需要 PUSH 权限）'
+        form.error = true
+        form.configMessage = form.status
+    }).error(() => {
+        const form = pushForm.value
+        if (!form) return
+        form.configLoaded = true
+        form.enabled = false
+        form.status = '无法读取推送配置（需要 PUSH 权限）'
+        form.error = true
+        form.configMessage = form.status
+    })
+}
+
+const confirmFullRemotePush = () => {
+    props.modal.confirm('远程推送', '全量推送会覆盖远端同名资源，确定继续？', () => {
+        submitRemotePush('full')
+    })
+}
+
+const submitRemotePush = (mode) => {
+    const form = pushForm.value
+    if (!form || form.running) return
+    if (!form.enabled) {
+        form.status = form.configMessage || emptyAllowlistMessage()
+        form.error = true
+        return
+    }
+    const target = String(form.target || '').trim()
+    const secretKey = String(form.secretKey || '').trim()
+    if (!target) {
+        form.status = '请填写推送目标 URL'
+        form.error = true
+        return
+    }
+    if (!secretKey) {
+        form.status = '请填写远端 secretKey'
+        form.error = true
+        return
+    }
+    if (!isHostAllowed(target, form.allowedHosts)) {
+        form.status = notAllowlistedMessage()
+        form.error = true
+        notify(form.status, false)
+        return
+    }
+    form.running = true
+    form.status = '推送中…'
+    form.error = false
+    localStorage.setItem(PUSH_SECRET_KEY, secretKey)
+    props.request.sendJson('/push', [{ id: form.id, type: 'api' }], {
+        method: 'post',
+        headers: {
+            'magic-push-target': target,
+            'magic-push-secret-key': secretKey,
+            'magic-push-mode': mode || 'increment',
+            'Content-Type': 'application/json'
+        },
+        transformRequest: []
+    }).success(() => {
+        form.status = '推送成功'
+        form.error = false
+        notify('推送成功', true)
+        props.bus.$emit('load-resources')
+    }).exception((code, message) => {
+        form.status = message || '推送失败'
+        form.error = true
+        notify(form.status, false)
+    }).error(() => {
+        form.status = '推送失败'
+        form.error = true
+        notify(form.status, false)
+    }).end(() => {
+        form.running = false
+    })
+}
+
 const renderMarkdown = (content) => {
     if (!content) return ''
     let html = content
@@ -1491,6 +1687,11 @@ defineExpose({ visible })
 }
 .magic-ai-create--test {
     width: 340px;
+    max-height: calc(100% - 48px);
+    overflow: auto;
+}
+.magic-ai-create--push {
+    width: min(380px, calc(100% - 32px));
     max-height: calc(100% - 48px);
     overflow: auto;
 }

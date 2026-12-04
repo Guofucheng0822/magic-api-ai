@@ -102,7 +102,7 @@ This demo intentionally leaves `magic-api.security.username` / `password` empty 
 |------|---------|--------|
 | `magic-api.security.username` + `password` | unset | When both unset and `allow-anonymous=false`, SAVE / DELETE / PUSH / UPLOAD (and `/datasource/jdbc/test`) are refused |
 | `magic-api.security.allow-anonymous` | `false` | Explicit opt-in for anonymous mutations (demo only) |
-| `magic-api.push.allowed-hosts` | `[]` | Empty allowlist disables outbound `/push`; HTTPS-only by default |
+| `magic-api.push.allowed-hosts` | `[]` | Empty allowlist disables outbound `/push` (AI panel shows the same); HTTPS-only by default. List hosts to enable AI「推送到远端」 |
 | JDBC test drivers | built-in allowlist | Arbitrary `Class.forName` is rejected; extend via `magic-api.security.allowed-jdbc-drivers` |
 
 Upstream references: [#138](https://github.com/ssssssss-team/magic-api/issues/138), [#139](https://github.com/ssssssss-team/magic-api/issues/139), [#140](https://github.com/ssssssss-team/magic-api/issues/140).
