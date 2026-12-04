@@ -87,9 +87,15 @@ public class DefaultMagicResourceService implements MagicResourceService, JsonCo
 			GroupEvent event = new GroupEvent(group.getType(), action, group);
 			event.setSource(Constants.EVENT_SOURCE_NOTIFY);
 			if (event.getAction() == EventAction.DELETE) {
+				// Peer already deleted in DB; drop local path cache so recreate does not hit stale exists()
+				invalidateGroupResources(id);
 				event.setEntities(deleteGroup(id));
 			} else if (action != EventAction.CREATE) {
 				Resource folder = groupMappings.get(id);
+				// MOVE/rename on peer leaves old path keys in DatabaseResource.cachedContent
+				if (action == EventAction.MOVE && folder != null) {
+					folder.invalidate();
+				}
 				folder.readAll();
 				if (folder.exists()) {
 					// 刷新分组缓存
@@ -123,6 +129,10 @@ public class DefaultMagicResourceService implements MagicResourceService, JsonCo
 				MagicResourceStorage<? extends MagicEntity> storage = storages.get(group.getType());
 				Map<String, String> pathCacheMap = storage.requirePath() ? pathCache.get(storage.folder()) : null;
 				if (action == EventAction.DELETE) {
+					Resource resource = fileMappings.get(id);
+					if (resource != null) {
+						resource.invalidate();
+					}
 					fileMappings.remove(id);
 					entity = fileCache.remove(id);
 					if (pathCacheMap != null) {
@@ -130,6 +140,9 @@ public class DefaultMagicResourceService implements MagicResourceService, JsonCo
 					}
 				} else {
 					Resource resource = fileMappings.get(id);
+					if (action == EventAction.MOVE && resource != null) {
+						resource.invalidate();
+					}
 					resource.readAll();
 					if (resource.exists()) {
 						entity = storage.read(resource.read());
@@ -143,6 +156,17 @@ public class DefaultMagicResourceService implements MagicResourceService, JsonCo
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Clear path caches for a group directory (and children via path prefix).
+	 * Needed on cluster DELETE notify because {@link #deleteGroup} only drops in-memory maps.
+	 */
+	private void invalidateGroupResources(String id) {
+		Resource folder = groupMappings.get(id);
+		if (folder != null) {
+			folder.invalidate();
+		}
 	}
 
 	private void init() {

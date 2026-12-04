@@ -160,6 +160,14 @@ public interface Resource {
 	}
 
 	/**
+	 * 使本路径（及子路径）的本地缓存失效。
+	 * <p>集群节点收到对端 delete/move 通知时应调用，避免 {@code cachedContent} 残留导致
+	 * {@link #exists()} 误判路径仍存在。</p>
+	 */
+	default void invalidate() {
+	}
+
+	/**
 	 * 获取子目录
 	 *
 	 * @param name 目录名称
