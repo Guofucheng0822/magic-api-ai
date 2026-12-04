@@ -2,10 +2,13 @@ import localZhCN from './i18n/zh-cn.js'
 import localEn from './i18n/en.js'
 import MagicAiDialog from './components/magic-ai-dialog.vue'
 import MagicSchemaPanel from './components/magic-schema-panel.vue'
+import { setRuntime } from './service/runtime.js'
 import 'vite-plugin-svg-icons/register'
 
 export default (opt) => {
-    const { i18n, bus, request, modal } = opt
+    const { i18n, bus, request, modal, constants, Message } = opt
+
+    setRuntime({ constants, Message, bus, request })
 
     // 注册 i18n
     i18n.add('zh-cn', localZhCN)

@@ -20,6 +20,20 @@ export default {
         model: 'Model',
         switchFailed: 'Failed to switch model, please check configuration',
         schema: 'Schema',
-        schemaName: 'Datasource Schema'
+        schemaName: 'Datasource Schema',
+        createTitle: 'Create API',
+        createSaved: 'Saved. You can online-test the real path below.',
+        testTitle: 'Online Test',
+        testSend: 'Send Request',
+        testClose: 'Close',
+        testMethod: 'Method',
+        testPath: 'Request Path',
+        testParams: 'Parameters',
+        testParamValue: 'Value',
+        testRunning: 'Sending…',
+        testEmptyParams: 'This API has no declared parameters',
+        testHint: 'Sends a real HTTP request to magic-api.prefix + group path (with Magic-Request-* debug headers). Lock only makes a resource read-only; remote push syncs APIs to another environment (not available in this panel).',
+        testSuccess: 'Request finished',
+        testFailed: 'Request failed'
     }
 }

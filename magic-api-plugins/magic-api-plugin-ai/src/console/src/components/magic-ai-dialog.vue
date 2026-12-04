@@ -45,6 +45,28 @@
                     </div>
                 </div>
             </div>
+            <div v-if="testForm" class="magic-ai-create-mask">
+                <div class="magic-ai-create magic-ai-create--test">
+                    <div class="magic-ai-create-title">在线测试</div>
+                    <label>方法</label>
+                    <input :value="testForm.method" readonly />
+                    <label>请求路径</label>
+                    <input :value="testForm.displayUrl" readonly class="magic-ai-create-path" />
+                    <label>参数</label>
+                    <div v-if="!testForm.params.length" class="magic-ai-create-hint">此接口没有声明参数</div>
+                    <div v-for="param in testForm.params" :key="param.name" class="magic-ai-test-param">
+                        <span class="magic-ai-test-param-name">{{ param.name }}</span>
+                        <input v-model="param.value" :placeholder="param.name" />
+                    </div>
+                    <div class="magic-ai-create-hint">对 magic-api.prefix + 分组路径发真实 HTTP 请求（含 Magic-Request-* 调试头）。「锁定」只是资源不可编辑；「远程推送」才是把接口同步到远端环境（本面板不提供推送）。</div>
+                    <div class="magic-ai-create-actions">
+                        <button type="button" class="magic-ai-create-save" @click="submitOnlineTest" :disabled="testForm.running">{{ testForm.running ? '请求中…' : '发送请求' }}</button>
+                        <button type="button" class="magic-ai-create-cancel" @click="testForm = null" :disabled="testForm.running">关闭</button>
+                    </div>
+                    <div v-if="testForm.status" class="magic-ai-test-status" :class="{ 'magic-ai-test-status--error': testForm.error }">{{ testForm.status }}</div>
+                    <pre v-if="testForm.responseText != null" class="magic-ai-test-response">{{ testForm.responseText }}</pre>
+                </div>
+            </div>
             <div v-if="showHistory" class="magic-ai-history" @scroll="historyMenu = null">
                 <div v-if="sessions.length === 0" class="magic-ai-history-empty">还没有历史会话</div>
                 <div v-for="session in sessions" :key="session.id" class="magic-ai-history-item" @contextmenu.prevent="openHistoryMenu($event, session)">
@@ -252,6 +274,7 @@
 
 <script setup>
 import { ref, nextTick, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { displayUrl, joinRequestPath, runApiOnlineTest } from '../service/online-test.js'
 
 const props = defineProps({
     bus: Object,
@@ -280,6 +303,7 @@ const lastError = ref(null)
 const recentSql = ref('')
 const focusTable = ref('')
 const createForm = ref(null)
+const testForm = ref(null)
 const messages = ref(readJson(CURRENT_KEY, []))
 const sessions = ref(readJson(HISTORY_KEY, []))
 const showHistory = ref(false)
@@ -1033,7 +1057,32 @@ const createApi = (code) => {
     createForm.value = { name, path: '/' + name, method: 'GET', parameters: suggestParams(code).join(','), script: code, saving: false }
 }
 
-const submitCreate = async () => {
+const parseParamNames = (raw) => {
+    if (!raw) return []
+    return String(raw).split(/[,，\s]+/).map(s => s.trim()).filter(s => /^[A-Za-z_][\w]*$/.test(s))
+}
+
+const openOnlineTest = (saved, parameterNames) => {
+    const groupPath = saved.groupPath || '/ai'
+    const relativePath = saved.requestPath || joinRequestPath(groupPath, saved.path)
+    const names = parameterNames && parameterNames.length
+        ? parameterNames
+        : parseParamNames(saved.parameters)
+    testForm.value = {
+        id: saved.id,
+        name: saved.name,
+        method: saved.method || 'GET',
+        relativePath,
+        displayUrl: displayUrl(relativePath),
+        params: names.map(name => ({ name, value: '' })),
+        running: false,
+        status: null,
+        error: false,
+        responseText: null
+    }
+}
+
+const submitCreate = () => {
     const form = createForm.value
     if (!form || form.saving) return
     if (!form.name || !String(form.name).trim() || !form.path || !String(form.path).trim()) {
@@ -1041,36 +1090,72 @@ const submitCreate = async () => {
         return
     }
     form.saving = true
-    const token = localStorage.getItem('magic-token') || 'unauthorization'
-    try {
-        const resp = await fetch(getBaseURL() + '/ai/create', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'magic-token': token
-            },
-            body: JSON.stringify({
-                name: form.name,
-                path: form.path,
-                method: form.method,
-                parameters: form.parameters,
-                script: form.script
-            })
-        })
-        const body = await resp.json()
-        if (body && body.code === 1 && body.data) {
-            const saved = body.data
-            createForm.value = null
-            props.bus.$emit('load-resources')
-            props.modal.alert('已新建 ' + saved.groupName + '/' + saved.name + '  ' + saved.method + ' ' + saved.path, '新建接口')
-        } else {
-            form.saving = false
-            props.modal.alert((body && body.message) || '新建接口失败', '新建接口')
-        }
-    } catch (e) {
+    const parameterNames = parseParamNames(form.parameters)
+    props.request.sendJson('/ai/create', {
+        name: form.name,
+        path: form.path,
+        method: form.method,
+        parameters: form.parameters,
+        script: form.script
+    }).success((saved) => {
+        createForm.value = null
+        props.bus.$emit('load-resources')
+        notify('已新建 ' + (saved.groupName || 'AI生成') + '/' + saved.name + '  ' + saved.method + ' ' + saved.path)
+        openOnlineTest(saved, parameterNames)
+    }).exception((code, message) => {
         form.saving = false
-        props.modal.alert((e && e.message) || '新建接口失败', '新建接口')
+        props.modal.alert(message || '新建接口失败', '新建接口')
+    }).error(() => {
+        form.saving = false
+        props.modal.alert('新建接口失败', '新建接口')
+    }).end(() => {
+        if (createForm.value === form) {
+            form.saving = false
+        }
+    })
+}
+
+const formatTestResponse = (data) => {
+    if (data == null) return ''
+    if (typeof data === 'string') return data
+    try {
+        return JSON.stringify(data, null, 2)
+    } catch (e) {
+        return String(data)
     }
+}
+
+const submitOnlineTest = () => {
+    const form = testForm.value
+    if (!form || form.running) return
+    form.running = true
+    form.status = '请求中…'
+    form.error = false
+    form.responseText = null
+    const params = {}
+    form.params.forEach((p) => {
+        params[p.name] = p.value
+    })
+    runApiOnlineTest({
+        id: form.id,
+        method: form.method,
+        relativePath: form.relativePath,
+        params
+    }).then((resp) => {
+        const status = resp && resp.status
+        const data = resp && resp.data
+        form.status = 'HTTP ' + status
+        form.error = !(status >= 200 && status < 300)
+        form.responseText = formatTestResponse(data)
+        notify(form.error ? '请求失败 HTTP ' + status : '请求完成 HTTP ' + status, !form.error)
+    }).catch((e) => {
+        form.status = (e && e.message) || '请求失败'
+        form.error = true
+        form.responseText = null
+        notify(form.status, false)
+    }).finally(() => {
+        form.running = false
+    })
 }
 
 const renderMarkdown = (content) => {
@@ -1197,6 +1282,51 @@ defineExpose({ visible })
     display: flex;
     flex-direction: column;
     gap: 6px;
+}
+.magic-ai-create--test {
+    width: 340px;
+    max-height: calc(100% - 48px);
+    overflow: auto;
+}
+.magic-ai-create-path {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px !important;
+}
+.magic-ai-test-param {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.magic-ai-test-param-name {
+    flex: 0 0 72px;
+    font-size: 12px;
+    opacity: 0.85;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.magic-ai-test-param input {
+    flex: 1;
+}
+.magic-ai-test-status {
+    font-size: 12px;
+    margin-top: 4px;
+}
+.magic-ai-test-status--error {
+    color: #c0392b;
+}
+.magic-ai-test-response {
+    margin: 4px 0 0;
+    max-height: 180px;
+    overflow: auto;
+    padding: 8px;
+    border: 1px solid var(--main-border-color);
+    border-radius: 6px;
+    background: var(--main-background-color);
+    font-size: 11px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 .magic-ai-create-title {
     font-size: 14px;

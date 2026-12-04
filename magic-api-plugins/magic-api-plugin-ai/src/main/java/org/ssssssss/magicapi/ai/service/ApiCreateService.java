@@ -10,12 +10,14 @@ import org.ssssssss.magicapi.core.model.Group;
 import org.ssssssss.magicapi.core.model.Parameter;
 import org.ssssssss.magicapi.core.model.TreeNode;
 import org.ssssssss.magicapi.core.service.MagicResourceService;
+import org.ssssssss.magicapi.utils.PathUtils;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 把 AI 生成的脚本保存成一个新接口，不覆盖当前打开的文件。
@@ -58,7 +60,20 @@ public class ApiCreateService {
 		result.put("method", api.getMethod());
 		result.put("groupId", groupId);
 		result.put("groupName", GROUP_NAME);
+		result.put("groupPath", GROUP_PATH);
+		result.put("requestPath", buildRequestPath(GROUP_PATH, api.getPath()));
 		return result;
+	}
+
+	/**
+	 * Relative path under {@code magic-api.prefix}: {@code /ai} + api path → {@code /ai/queryXxx}.
+	 */
+	static String buildRequestPath(String groupPath, String apiPath) {
+		String path = PathUtils.replaceSlash("/" + Objects.toString(groupPath, "") + "/" + Objects.toString(apiPath, ""));
+		if (path.length() > 1 && path.endsWith("/")) {
+			return path.substring(0, path.length() - 1);
+		}
+		return path;
 	}
 
 	private ApiInfo saveNew(MagicResourceService resourceService, String groupId, String name, String path, String method, String script, String description, List<Parameter> parameters) {
