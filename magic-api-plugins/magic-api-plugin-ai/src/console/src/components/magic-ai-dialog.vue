@@ -15,6 +15,7 @@
                 <div class="magic-ai-header-actions">
                     <button class="magic-ai-header-btn" @click="newChat">新对话</button>
                     <button class="magic-ai-header-btn" @click="showHistory = !showHistory">历史</button>
+                    <button class="magic-ai-header-btn" title="导出 Markdown + OpenAPI + LLM context pack" @click="downloadCatalogPack" :disabled="catalogBusy">{{ catalogBusy ? '导出中…' : '导出目录' }}</button>
                     <button class="magic-ai-header-btn" @click="diagnoseError">诊断</button>
                     <button class="magic-ai-header-btn" @click="toggleWindow">{{ popupHost ? '收回' : '独立窗口' }}</button>
                     <span class="magic-ai-close" @click="onClose">
@@ -342,6 +343,7 @@ const crudIncludeDelete = ref(false)
 const crudPreview = ref(null)
 const crudBusy = ref(false)
 const crudStatus = ref('')
+const catalogBusy = ref(false)
 const messages = ref(readJson(CURRENT_KEY, []))
 const sessions = ref(readJson(HISTORY_KEY, []))
 const showHistory = ref(false)
@@ -1153,6 +1155,41 @@ const previewSelectedCrud = () => {
     crudPreview.value = selected[0]
 }
 
+const consoleBaseURL = () => {
+    const path = window.location.pathname
+    const dir = path.endsWith('/') ? path.slice(0, -1) : path.substring(0, path.lastIndexOf('/'))
+    return window.location.origin + dir
+}
+
+const downloadCatalogPack = async () => {
+    if (catalogBusy.value) {
+        return
+    }
+    catalogBusy.value = true
+    try {
+        const token = localStorage.getItem('magic-token') || 'unauthorization'
+        const resp = await fetch(consoleBaseURL() + '/ai/catalog/context-pack', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'magic-token': token
+            },
+            body: JSON.stringify({ title: 'Magic API Catalog' })
+        })
+        if (!resp.ok) {
+            const text = await resp.text()
+            throw new Error(text || ('HTTP ' + resp.status))
+        }
+        const blob = await resp.blob()
+        downloadBlob(blob, 'magic-api-context-pack.zip')
+        notify('已下载 magic-api-context-pack.zip（catalog.md / context.md / openapi.json）')
+    } catch (e) {
+        props.modal.alert((e && e.message) || '导出失败（需要 DOWNLOAD 权限）', 'API 目录')
+    } finally {
+        catalogBusy.value = false
+    }
+}
+
 const downloadCrudZip = async () => {
     const tables = crudDrafts.value && Array.isArray(crudDrafts.value.tables)
         ? crudDrafts.value.tables
@@ -1165,11 +1202,7 @@ const downloadCrudZip = async () => {
     crudStatus.value = '正在打包…'
     try {
         const token = localStorage.getItem('magic-token') || 'unauthorization'
-        const baseURL = (() => {
-            const path = window.location.pathname
-            const dir = path.endsWith('/') ? path.slice(0, -1) : path.substring(0, path.lastIndexOf('/'))
-            return window.location.origin + dir
-        })()
+        const baseURL = consoleBaseURL()
         const resp = await fetch(baseURL + '/ai/crud/download', {
             method: 'POST',
             headers: {

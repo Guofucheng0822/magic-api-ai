@@ -163,14 +163,27 @@ selectdb:
 
 生成不调用大模型（模板基于 skill-db 约定）；对话仍可优先使用 DashScope/Qwen。
 
+## API 目录导出 / AI Context Pack（upstream #127）
+
+批量导出全部（或按分组过滤）接口文档，供前端分享与 LLM / Cursor 上下文，不再限于对话里单条 Markdown。
+
+| 接口 | 说明 |
+|---|---|
+| `POST /ai/catalog` | 预览 JSON：`markdown` + `openapi`（Swagger 2.0）+ `context`（紧凑 LLM 文本） |
+| `POST /ai/catalog/markdown` | 下载 `magic-api-catalog.md` |
+| `POST /ai/catalog/openapi` | 下载 `magic-api-openapi.json`（与 swagger/springdoc 同形） |
+| `POST /ai/catalog/context-pack` | 下载 zip：`README.md` + `catalog.md` + `context.md` + `openapi.json` |
+
+可选 body：`groups` / `groupIds`、`title`、`prefix`、`basePath`、`includeExamples`。控制台 AI 面板标题栏「导出目录」一键下载 context pack。
+
 ## 权限与只读沙箱
 
 AI 端点在登录之外还会校验控制台权限（与 Magic 资源权限一致）：
 
 | 接口 | 权限 |
 |---|---|
-| `/ai/schema`、`/ai/query`、`/ai/crud/draft` | `VIEW` |
-| `/ai/export`、`/ai/crud/download` | `DOWNLOAD` |
+| `/ai/schema`、`/ai/query`、`/ai/crud/draft`、`/ai/catalog` | `VIEW` |
+| `/ai/export`、`/ai/crud/download`、`/ai/catalog/markdown`、`/ai/catalog/openapi`、`/ai/catalog/context-pack` | `DOWNLOAD` |
 | `/ai/create`、`/ai/crud/publish` | `SAVE`（且不允许只读模式） |
 
 `/ai/query` 与 `/ai/export` 只执行只读脚本：须包含 `select*` / Redis 只读调用；禁止写入 SQL/`db.update` 等；并拒绝 `import`、反射、`Runtime`/`ProcessBuilder` 等危险互操作。
