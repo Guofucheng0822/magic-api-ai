@@ -1,0 +1,18 @@
+# Activate with: --spring.profiles.active=dashscope
+# Requires: export MAGIC_API_AI_API_KEY=sk-xxxxxxxx
+magic-api:
+  ai:
+    # Property names are enabled / api-url (not enable / base-url)
+    enabled: true
+    provider: dashscope
+    api-url: https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation
+    api-key: ${MAGIC_API_AI_API_KEY:}
+    # qwen-plus / qwen-turbo / qwen-max
+    model: qwen-plus
+    connect-timeout-ms: 5000
+    read-timeout-ms: 60000
+    rate-limit:
+      enabled: true
+      capacity: 30
+      refill-tokens: 30
+      refill-period-ms: 60000

@@ -1,0 +1,41 @@
+server:
+  port: 9999
+
+spring:
+  application:
+    name: magic-api-ai-demo
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+  datasource:
+    driver-class-name: org.h2.Driver
+    url: jdbc:h2:mem:magic_api_ai_demo;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password:
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+      data-locations: classpath:data.sql
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+magic-api:
+  # Console: http://localhost:9999/magic/web
+  web: /magic/web
+  # Dynamic API prefix (optional)
+  prefix: /api
+  # File-backed API resources (gitignored under ./data)
+  resource:
+    type: file
+    location: ./data/magic-api
+  # Leave username/password empty for local demo (no login required)
+  show-url: true
+  banner: true
+
+logging:
+  level:
+    org.ssssssss.magicapi: INFO
