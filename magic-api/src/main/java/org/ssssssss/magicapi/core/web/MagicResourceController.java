@@ -133,20 +133,31 @@ public class MagicResourceController extends MagicController implements MagicExc
 
 	@PostMapping("/resource/lock")
 	@ResponseBody
-	public JsonBean<Boolean> lock(String id, MagicHttpServletRequest request) {
-		MagicEntity entity = service.file(id);
-		notNull(entity, FILE_NOT_FOUND);
-		isTrue(allowVisit(request, Authorization.LOCK, entity), PERMISSION_INVALID);
-		return new JsonBean<>(service.lock(id));
+	public JsonBean<Boolean> lock(String id, String ids, MagicHttpServletRequest request) {
+		List<String> targetIds = ResourceLockIds.resolve(id, ids);
+		authorizeLockTargets(targetIds, Authorization.LOCK, request);
+		return new JsonBean<>(targetIds.size() == 1 ? service.lock(targetIds.get(0)) : service.lock(targetIds));
 	}
 
 	@PostMapping("/resource/unlock")
 	@ResponseBody
-	public JsonBean<Boolean> unlock(String id, MagicHttpServletRequest request) {
-		MagicEntity entity = service.file(id);
-		notNull(entity, FILE_NOT_FOUND);
-		isTrue(allowVisit(request, Authorization.UNLOCK, entity), PERMISSION_INVALID);
-		return new JsonBean<>(service.unlock(id));
+	public JsonBean<Boolean> unlock(String id, String ids, MagicHttpServletRequest request) {
+		List<String> targetIds = ResourceLockIds.resolve(id, ids);
+		authorizeLockTargets(targetIds, Authorization.UNLOCK, request);
+		return new JsonBean<>(targetIds.size() == 1 ? service.unlock(targetIds.get(0)) : service.unlock(targetIds));
+	}
+
+	private void authorizeLockTargets(List<String> targetIds, Authorization authorization, MagicHttpServletRequest request) {
+		for (String targetId : targetIds) {
+			Group group = service.getGroup(targetId);
+			if (group != null) {
+				isTrue(allowVisit(request, authorization, group), PERMISSION_INVALID);
+			} else {
+				MagicEntity entity = service.file(targetId);
+				notNull(entity, FILE_NOT_FOUND);
+				isTrue(allowVisit(request, authorization, entity), PERMISSION_INVALID);
+			}
+		}
 	}
 
 	@PostMapping("/resource")

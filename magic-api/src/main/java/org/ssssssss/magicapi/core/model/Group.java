@@ -30,6 +30,12 @@ public class Group extends Attributes<Object> {
 	private String updateBy;
 
 	/**
+	 * 锁定状态，与 {@link MagicEntity#getLock()} 一致：{@code "1"} 锁定，{@code "0"}/null 未锁定。
+	 * 分组锁定时级联锁定子分组与组内资源，便于冻结 AI 批量发布的 CRUD 分组。
+	 */
+	private String lock;
+
+	/**
 	 * 路径变量
 	 */
 	private List<Path> paths = Collections.emptyList();
@@ -103,6 +109,14 @@ public class Group extends Attributes<Object> {
 		this.options = options;
 	}
 
+	public String getLock() {
+		return lock;
+	}
+
+	public void setLock(String lock) {
+		this.lock = lock;
+	}
+
 	public Group copy(){
 		Group group = new Group();
 		group.setId(this.id);
@@ -113,6 +127,7 @@ public class Group extends Attributes<Object> {
 		group.setProperties(this.properties);
 		group.setParentId(this.parentId);
 		group.setOptions(this.options);
+		group.setLock(this.lock);
 		return group;
 	}
 
@@ -153,11 +168,11 @@ public class Group extends Attributes<Object> {
 		if (this == o) return true;
 		if (o == null || getClass() != o.getClass()) return false;
 		Group group = (Group) o;
-		return Objects.equals(id, group.id) && Objects.equals(name, group.name) && Objects.equals(type, group.type) && Objects.equals(parentId, group.parentId) && Objects.equals(path, group.path) && Objects.equals(createTime, group.createTime) && Objects.equals(updateTime, group.updateTime) && Objects.equals(createBy, group.createBy) && Objects.equals(updateBy, group.updateBy) && Objects.equals(paths, group.paths) && Objects.equals(options, group.options);
+		return Objects.equals(id, group.id) && Objects.equals(name, group.name) && Objects.equals(type, group.type) && Objects.equals(parentId, group.parentId) && Objects.equals(path, group.path) && Objects.equals(createTime, group.createTime) && Objects.equals(updateTime, group.updateTime) && Objects.equals(createBy, group.createBy) && Objects.equals(updateBy, group.updateBy) && Objects.equals(lock, group.lock) && Objects.equals(paths, group.paths) && Objects.equals(options, group.options);
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(id, name, type, parentId, path, createTime, updateTime, createBy, updateBy, paths, options);
+		return Objects.hash(id, name, type, parentId, path, createTime, updateTime, createBy, updateBy, lock, paths, options);
 	}
 }

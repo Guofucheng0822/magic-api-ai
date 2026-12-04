@@ -266,6 +266,12 @@ public class DefaultMagicResourceService implements MagicResourceService, JsonCo
 			Resource groupResource;
 			GroupEvent event = new GroupEvent(group.getType(), group.getId() == null ? EventAction.CREATE : EventAction.SAVE, group);
 			if (group.getId() == null || !groupCache.containsKey(group.getId())) {
+				// 父分组已锁定时禁止在其下新建子分组
+				if (!Constants.ROOT_ID.equals(group.getParentId())) {
+					Group parent = groupCache.get(group.getParentId());
+					notNull(parent, GROUP_NOT_FOUND);
+					isTrue(!Constants.LOCK.equals(parent.getLock()), RESOURCE_LOCKED);
+				}
 				// 添加分组
 				if (group.getId() == null) {
 					group.setId(UUID.randomUUID().toString().replace("-", ""));
@@ -279,6 +285,12 @@ public class DefaultMagicResourceService implements MagicResourceService, JsonCo
 				groupResource.mkdir();
 			} else {
 				Group oldGroup = groupCache.get(group.getId());
+				// 已锁定分组禁止改名/改路径等元数据编辑（锁定本身走 lock API）
+				isTrue(!Constants.LOCK.equals(oldGroup.getLock()), RESOURCE_LOCKED);
+				// 保留既有锁定状态，避免控制台保存分组时把 lock 冲掉
+				if (group.getLock() == null) {
+					group.setLock(oldGroup.getLock());
+				}
 				if (storage.requirePath() && !Objects.equals(oldGroup.getPath(), group.getPath())) {
 					TreeNode<Group> treeNode = tree(group.getType());
 					String oldPath = oldGroup.getPath();
@@ -538,12 +550,17 @@ public class DefaultMagicResourceService implements MagicResourceService, JsonCo
 			// 分组需要存在
 			notNull(groupResource, GROUP_NOT_FOUND);
 			MagicResourceStorage<T> storage;
+			Group group = null;
 			if (entity.getGroupId().contains(":")) {
 				storage = (MagicResourceStorage<T>) this.storages.get(entity.getGroupId().split(":")[0]);
 			} else {
 				// 读取分组信息
-				Group group = groupCache.get(entity.getGroupId());
+				group = groupCache.get(entity.getGroupId());
 				storage = (MagicResourceStorage<T>) this.storages.get(group.getType());
+			}
+			// 分组已锁定时禁止新增/修改组内资源
+			if (group != null) {
+				isTrue(!Constants.LOCK.equals(group.getLock()), RESOURCE_LOCKED);
 			}
 
 			// 检查脚本
@@ -730,33 +747,97 @@ public class DefaultMagicResourceService implements MagicResourceService, JsonCo
 
 	@Override
 	public boolean lock(String id) {
-		return doLockResource(id, Constants.LOCK);
-	}
-
-	private boolean doLockResource(String id, String lockState) {
-		isTrue(!root.readonly(), IS_READ_ONLY);
-		return writeLock(() -> {
-			MagicEntity entity = fileCache.get(id);
-			Resource resource = fileMappings.get(id);
-			notNull(entity, FILE_NOT_FOUND);
-			notNull(resource, FILE_NOT_FOUND);
-			Group group = groupCache.get(entity.getGroupId());
-			notNull(group, GROUP_NOT_FOUND);
-			entity.setLock(lockState);
-			entity.setUpdateTime(System.currentTimeMillis());
-			entity.setUpdateBy(WebUtils.currentUserName());
-			MagicResourceStorage<? extends MagicEntity> storage = storages.get(group.getType());
-			boolean flag = resource.write(storage.write(entity));
-			if (flag) {
-				putFile(storage, entity, resource);
-			}
-			return flag;
-		});
+		return setLockState(Collections.singletonList(id), Constants.LOCK);
 	}
 
 	@Override
 	public boolean unlock(String id) {
-		return doLockResource(id, Constants.UNLOCK);
+		return setLockState(Collections.singletonList(id), Constants.UNLOCK);
+	}
+
+	@Override
+	public boolean lock(List<String> ids) {
+		return setLockState(ids, Constants.LOCK);
+	}
+
+	@Override
+	public boolean unlock(List<String> ids) {
+		return setLockState(ids, Constants.UNLOCK);
+	}
+
+	/**
+	 * Lock or unlock one or more resource/group ids.
+	 * Group ids cascade to nested groups and all files under them (upstream #124 / AI CRUD freeze).
+	 */
+	private boolean setLockState(List<String> ids, String lockState) {
+		isTrue(!root.readonly(), IS_READ_ONLY);
+		notNull(ids, FILE_NOT_FOUND);
+		isTrue(!ids.isEmpty(), FILE_NOT_FOUND);
+		return writeLock(() -> {
+			boolean ok = true;
+			Set<String> visited = new HashSet<>();
+			for (String id : ids) {
+				if (StringUtils.isBlank(id) || !visited.add(id)) {
+					continue;
+				}
+				Group group = groupCache.get(id);
+				if (group != null) {
+					ok = lockGroupCascade(group, lockState, visited) && ok;
+				} else {
+					ok = lockFileInternal(id, lockState) && ok;
+				}
+			}
+			return ok;
+		});
+	}
+
+	private boolean lockGroupCascade(Group group, String lockState, Set<String> visited) {
+		TreeNode<Group> treeNode = tree(group.getType()).findTreeNode(it -> it.getId().equals(group.getId()));
+		notNull(treeNode, GROUP_NOT_FOUND);
+		boolean ok = true;
+		for (Group g : treeNode.flat()) {
+			visited.add(g.getId());
+			ok = persistGroupLock(g, lockState) && ok;
+			List<MagicEntity> files = fileCache.values().stream()
+					.filter(f -> g.getId().equals(f.getGroupId()))
+					.collect(Collectors.toList());
+			for (MagicEntity entity : files) {
+				visited.add(entity.getId());
+				ok = lockFileInternal(entity.getId(), lockState) && ok;
+			}
+		}
+		return ok;
+	}
+
+	private boolean persistGroupLock(Group group, String lockState) {
+		Resource groupResource = groupMappings.get(group.getId());
+		notNull(groupResource, GROUP_NOT_FOUND);
+		group.setLock(lockState);
+		group.setUpdateTime(System.currentTimeMillis());
+		group.setUpdateBy(WebUtils.currentUserName());
+		boolean flag = groupResource.getResource(Constants.GROUP_METABASE).write(JsonUtils.toJsonString(group));
+		if (flag) {
+			putGroup(group, groupResource);
+		}
+		return flag;
+	}
+
+	private boolean lockFileInternal(String id, String lockState) {
+		MagicEntity entity = fileCache.get(id);
+		Resource resource = fileMappings.get(id);
+		notNull(entity, FILE_NOT_FOUND);
+		notNull(resource, FILE_NOT_FOUND);
+		Group group = groupCache.get(entity.getGroupId());
+		notNull(group, GROUP_NOT_FOUND);
+		entity.setLock(lockState);
+		entity.setUpdateTime(System.currentTimeMillis());
+		entity.setUpdateBy(WebUtils.currentUserName());
+		MagicResourceStorage<? extends MagicEntity> storage = storages.get(group.getType());
+		boolean flag = resource.write(storage.write(entity));
+		if (flag) {
+			putFile(storage, entity, resource);
+		}
+		return flag;
 	}
 
 	@Override
