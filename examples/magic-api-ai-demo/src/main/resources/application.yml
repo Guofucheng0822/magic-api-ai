@@ -32,7 +32,18 @@ magic-api:
   resource:
     type: file
     location: ./data/magic-api
-  # Leave username/password empty for local demo (no login required)
+  # Local demo only: leave username/password empty AND explicitly allow anonymous
+  # mutations. Production MUST set security.username/password and keep
+  # allow-anonymous=false (default) so SAVE/DELETE/PUSH/UPLOAD stay closed.
+  # See https://github.com/ssssssss-team/magic-api/issues/138
+  security:
+    allow-anonymous: true
+  # Outbound /push is deny-by-default until hosts are listed (HTTPS-only).
+  # See https://github.com/ssssssss-team/magic-api/issues/139
+  push:
+    https-only: true
+    allowed-hosts: []
+    allow-private-targets: false
   show-url: true
   banner: true
 

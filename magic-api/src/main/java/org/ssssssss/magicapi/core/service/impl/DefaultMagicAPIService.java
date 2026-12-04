@@ -7,13 +7,16 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestTemplate;
 import org.ssssssss.magicapi.core.annotation.MagicModule;
 import org.ssssssss.magicapi.core.config.Constants;
 import org.ssssssss.magicapi.core.config.JsonCodeConstants;
+import org.ssssssss.magicapi.core.config.Push;
 import org.ssssssss.magicapi.core.config.WebSocketSessionManager;
 import org.ssssssss.magicapi.core.context.RequestEntity;
 import org.ssssssss.magicapi.core.event.EventAction;
@@ -28,6 +31,7 @@ import org.ssssssss.magicapi.core.servlet.MagicRequestContextHolder;
 import org.ssssssss.magicapi.function.model.FunctionInfo;
 import org.ssssssss.magicapi.function.service.FunctionMagicDynamicRegistry;
 import org.ssssssss.magicapi.utils.PathUtils;
+import org.ssssssss.magicapi.utils.PushTargetValidator;
 import org.ssssssss.magicapi.utils.ScriptManager;
 import org.ssssssss.magicapi.utils.SignUtils;
 import org.ssssssss.script.MagicScriptContext;
@@ -51,6 +55,7 @@ public class DefaultMagicAPIService implements MagicAPIService, JsonCodeConstant
 	private final FunctionMagicDynamicRegistry functionMagicDynamicRegistry;
 	private final String prefix;
 	private final MagicRequestContextHolder magicRequestHolder;
+	private final Push push;
 
 	public DefaultMagicAPIService(ResultProvider resultProvider,
 								  String instanceId,
@@ -61,6 +66,20 @@ public class DefaultMagicAPIService implements MagicAPIService, JsonCodeConstant
 								  String prefix,
 								  MagicRequestContextHolder magicRequestHolder,
 								  ApplicationEventPublisher publisher) {
+		this(resultProvider, instanceId, resourceService, requestMagicDynamicRegistry, functionMagicDynamicRegistry,
+				throwException, prefix, magicRequestHolder, publisher, new Push());
+	}
+
+	public DefaultMagicAPIService(ResultProvider resultProvider,
+								  String instanceId,
+								  MagicResourceService resourceService,
+								  RequestMagicDynamicRegistry requestMagicDynamicRegistry,
+								  FunctionMagicDynamicRegistry functionMagicDynamicRegistry,
+								  boolean throwException,
+								  String prefix,
+								  MagicRequestContextHolder magicRequestHolder,
+								  ApplicationEventPublisher publisher,
+								  Push push) {
 		this.resultProvider = resultProvider;
 		this.requestMagicDynamicRegistry = requestMagicDynamicRegistry;
 		this.functionMagicDynamicRegistry = functionMagicDynamicRegistry;
@@ -70,6 +89,7 @@ public class DefaultMagicAPIService implements MagicAPIService, JsonCodeConstant
 		this.prefix = StringUtils.defaultIfBlank(prefix, "");
 		this.magicRequestHolder = magicRequestHolder;
 		this.publisher = publisher;
+		this.push = push == null ? new Push() : push;
 	}
 
 	@SuppressWarnings({"unchecked"})
@@ -145,6 +165,11 @@ public class DefaultMagicAPIService implements MagicAPIService, JsonCodeConstant
 	public JsonBean<?> push(String target, String secretKey, String mode, List<SelectedResource> resources) {
 		notBlank(target, TARGET_IS_REQUIRED);
 		notBlank(secretKey, SECRET_KEY_IS_REQUIRED);
+		try {
+			PushTargetValidator.validate(target, push);
+		} catch (MagicAPIException e) {
+			return new JsonBean<>(-1, e.getMessage());
+		}
 		ByteArrayOutputStream baos = new ByteArrayOutputStream();
 		try {
 			download(null, resources, baos);
@@ -171,7 +196,22 @@ public class DefaultMagicAPIService implements MagicAPIService, JsonCodeConstant
 		});
 		HttpHeaders headers = new HttpHeaders();
 		headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-		return restTemplate.postForObject(target, new HttpEntity<>(param, headers), JsonBean.class);
+		try {
+			// Never echo the foreign response body to the caller (SSRF read channel).
+			ResponseEntity<Void> response = restTemplate.exchange(
+					target,
+					HttpMethod.POST,
+					new HttpEntity<>(param, headers),
+					Void.class);
+			if (response.getStatusCode().is2xxSuccessful()) {
+				return new JsonBean<>(Boolean.TRUE);
+			}
+			logger.warn("Remote push returned non-2xx status: {}", response.getStatusCodeValue());
+			return new JsonBean<>(-1, "推送失败");
+		} catch (Exception e) {
+			logger.error("Remote push failed", e);
+			return new JsonBean<>(-1, "推送失败");
+		}
 	}
 
 	@Override

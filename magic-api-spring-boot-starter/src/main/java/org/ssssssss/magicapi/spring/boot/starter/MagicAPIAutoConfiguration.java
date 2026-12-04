@@ -61,6 +61,7 @@ import org.ssssssss.magicapi.datasource.web.MagicDataSourceController;
 import org.ssssssss.magicapi.function.service.FunctionMagicDynamicRegistry;
 import org.ssssssss.magicapi.jsr223.LanguageProvider;
 import org.ssssssss.magicapi.modules.DynamicModule;
+import org.ssssssss.magicapi.utils.JdbcDriverAllowlist;
 import org.ssssssss.magicapi.utils.Mapping;
 import org.ssssssss.magicapi.utils.WebUtils;
 import org.ssssssss.script.MagicResourceLoader;
@@ -230,7 +231,8 @@ public class MagicAPIAutoConfiguration implements WebMvcConfigurer, WebSocketCon
 	@ConditionalOnMissingBean
 	public MagicAPIService magicAPIService(ResultProvider resultProvider, MagicResourceService magicResourceService, MagicRequestContextHolder magicRequestContextHolder, RequestMagicDynamicRegistry requestMagicDynamicRegistry, FunctionMagicDynamicRegistry functionMagicDynamicRegistry) {
 		WebUtils.magicRequestContextHolder = magicRequestContextHolder;
-		return new DefaultMagicAPIService(resultProvider, properties.getInstanceId(), magicResourceService, requestMagicDynamicRegistry, functionMagicDynamicRegistry, properties.isThrowException(), properties.getPrefix() ,magicRequestContextHolder, applicationContext);
+		JdbcDriverAllowlist.configureExtraDrivers(properties.getSecurity().getAllowedJdbcDrivers());
+		return new DefaultMagicAPIService(resultProvider, properties.getInstanceId(), magicResourceService, requestMagicDynamicRegistry, functionMagicDynamicRegistry, properties.isThrowException(), properties.getPrefix() ,magicRequestContextHolder, applicationContext, properties.getPush());
 	}
 
 	/**
@@ -383,7 +385,7 @@ public class MagicAPIAutoConfiguration implements WebMvcConfigurer, WebSocketCon
 	@ConditionalOnMissingBean
 	public AuthorizationInterceptor authorizationInterceptor(MagicAPIProperties properties){
 		Security security = properties.getSecurity();
-		return new DefaultAuthorizationInterceptor(security.getUsername(), security.getPassword());
+		return new DefaultAuthorizationInterceptor(security.getUsername(), security.getPassword(), security.isAllowAnonymous());
 	}
 
 	@Override
