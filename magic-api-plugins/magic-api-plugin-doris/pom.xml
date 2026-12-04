@@ -12,4 +12,11 @@
     <packaging>jar</packaging>
     <name>magic-api-plugin-doris</name>
     <description>magic-api-plugin-doris</description>
+    <dependencies>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
 </project>

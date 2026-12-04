@@ -42,6 +42,45 @@ magic-api:
 
 `GET /ai/status` 返回 `enabled`、`provider`、`model`、`apiKeyConfigured`（布尔，不回传密钥）等运维字段。未配置提供商时 chat 接口返回 HTTP 400；chat/query 超限返回 HTTP 429。
 
+### Schema 注入（表白名单 / Redis key 采样）
+
+默认把已加载库的表字段注入 AI 提示词。生产环境建议收紧：
+
+```yaml
+magic-api:
+  ai:
+    schema:
+      # 非空时只保留这些表（大小写不敏感、精确表名）
+      include-tables:
+        - orders
+        - order_item
+      # 始终排除（在 include 之后再过滤）
+      exclude-tables:
+        - audit_log
+        - sys_config
+      # 是否 SCAN 采样 Redis key 进 schema/提示词；默认 false（更安全）
+      redis-key-sample: false
+      # 开启采样时最多采多少个 key
+      redis-key-sample-limit: 20
+```
+
+### Doris / SelectDB TLS
+
+Doris、SelectDB 插件在 JDBC URL **未**显式写 `useSSL=` 时，默认拼 `useSSL=true`。本地明文协议可显式关闭，或在 `address` 里自己写 `useSSL=false`：
+
+```yaml
+doris:
+  address: 127.0.0.1:9030
+  username: root
+  password: ""
+  db: demo
+  use-ssl: false   # 默认 true；也可用 address 查询串覆盖
+
+selectdb:
+  address: 127.0.0.1:9030
+  use-ssl: true
+```
+
 ## 使用
 
 1. 打开 Magic 控制台，用 `Ctrl+Shift+A` 或数据源里的 AI 入口打开对话。
