@@ -38,7 +38,8 @@
         <commons-text.version>1.10.0</commons-text.version>
         <commons-beanutils.version>1.9.4</commons-beanutils.version>
         <jakarta.version>6.0.0</jakarta.version>
-        <fastjson.version>1.2.83</fastjson.version>
+        <!-- 1.2.84: AutoType hardening backport; fixes CVE-2026-16723 (affects 1.2.68–1.2.83). -->
+        <fastjson.version>1.2.84</fastjson.version>
         <spring-boot-starter-log4j.version>1.3.8.RELEASE</spring-boot-starter-log4j.version>
         <!-- Supported build/runtime JDKs: 17 through 21 (inclusive). -->
         <java.version>17</java.version>

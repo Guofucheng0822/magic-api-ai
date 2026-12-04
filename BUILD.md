@@ -17,6 +17,8 @@
 
 Spring Boot BOM for the javax / Java EE servlet path is **2.7.18**. The jakarta servlet module is for Spring Boot 3 / Jakarta EE consumers and keeps its own Boot 3-oriented APIs. Prefer Boot 2.7+ on JDK 17 when embedding the javax starter; use Boot 3.x with the jakarta artifact for Jakarta hosts.
 
+Managed `com.alibaba:fastjson` is **1.2.84** (provided fallback when no Jackson `ObjectMapper` bean exists). Prefer staying on 1.2.x for the javax/Boot 2.7 path; migrate to fastjson2 / Jackson-only later if desired.
+
 ## Prerequisites
 
 - JDK 17–21
