@@ -1,0 +1,68 @@
+{
+  "vendor": "qwen",
+  "provider": "dashscope",
+  "model": "qwen-plus",
+  "description": "Offline golden prompts for Qwen/DashScope query generation. Fixtures assert skill matching, schema injection shape, and expected script fragments from a mocked assistant reply (no live DashScope).",
+  "cases": [
+    {
+      "id": "orders-recent-list",
+      "userMessage": "帮我查最近一周的订单列表",
+      "expectedSkills": ["skill-db-sql"],
+      "promptMustContain": ["数据库 SQL 操作", "db.select", "只输出一份可执行的查询脚本"],
+      "schemaMustContain": ["orders", "order_no", "customer_name", "create_time"],
+      "mockAssistantReply": "根据订单表，最近一周可以用 create_time 过滤：\n```magicscript\nreturn db.select('select id, order_no, customer_name, amount, status, create_time from orders where create_time >= date_sub(now(), interval 7 day) order by create_time desc')\n```",
+      "expectedScriptFragments": ["db.select", "orders", "create_time", "order_no"],
+      "forbiddenScriptFragments": ["db.insert", "db.update", "let ", "const ", "===", "=>"]
+    },
+    {
+      "id": "orders-page-by-status",
+      "userMessage": "按状态分页查询订单列表",
+      "expectedSkills": ["skill-db-sql"],
+      "promptMustContain": ["分页", "db.page"],
+      "schemaMustContain": ["orders", "status"],
+      "mockAssistantReply": "分页查询会自动读 page/size：\n```magicscript\nvar status = status\nreturn db.page('select id, order_no, customer_name, amount, status, create_time from orders where status = #{status} order by create_time desc')\n```",
+      "expectedScriptFragments": ["db.page", "orders", "#{status}", "var status"],
+      "forbiddenScriptFragments": ["db.insert", "let ", "=>"]
+    },
+    {
+      "id": "orders-select-one",
+      "userMessage": "根据订单号查单条订单详情",
+      "expectedSkills": ["skill-db-sql"],
+      "promptMustContain": ["selectOne", "单条"],
+      "schemaMustContain": ["orders", "order_no"],
+      "mockAssistantReply": "按订单号取一条：\n```magicscript\nvar order_no = order_no\nreturn db.selectOne('select id, order_no, customer_name, amount, status, create_time from orders where order_no = #{order_no}')\n```",
+      "expectedScriptFragments": ["db.selectOne", "orders", "order_no", "#{order_no}"],
+      "forbiddenScriptFragments": ["db.delete", "import "]
+    },
+    {
+      "id": "users-active-count",
+      "userMessage": "统计有效用户数量",
+      "expectedSkills": ["skill-db-sql", "skill-request-response"],
+      "promptMustContain": ["db.select", "新建接口必须使用新的 name 和 path"],
+      "schemaMustContain": ["users", "username", "status"],
+      "mockAssistantReply": "有效用户 status=1：\n```magicscript\nreturn db.selectInt('select count(*) from users where status = 1')\n```",
+      "expectedScriptFragments": ["db.selectInt", "users", "status"],
+      "forbiddenScriptFragments": ["db.update", "const ", "==="]
+    },
+    {
+      "id": "orders-fuzzy-customer",
+      "userMessage": "按客户姓名模糊搜索订单",
+      "expectedSkills": ["skill-dynamic-sql"],
+      "promptMustContain": ["动态"],
+      "schemaMustContain": ["orders", "customer_name"],
+      "mockAssistantReply": "姓名模糊匹配：\n```magicscript\nvar keyword = keyword\nreturn db.select(\"select id, order_no, customer_name, amount, status, create_time from orders where customer_name like concat('%', #{keyword}, '%') order by create_time desc\")\n```",
+      "expectedScriptFragments": ["db.select", "orders", "customer_name", "#{keyword}"],
+      "forbiddenScriptFragments": ["db.insert", ".map(", ".length"]
+    },
+    {
+      "id": "order-items-by-order",
+      "userMessage": "查询某个订单下面的商品明细列表",
+      "expectedSkills": ["skill-db-sql"],
+      "promptMustContain": ["db.select"],
+      "schemaMustContain": ["order_item", "product_name", "order_id"],
+      "mockAssistantReply": "订单明细在 order_item：\n```magicscript\nvar order_id = order_id\nreturn db.select('select id, order_id, product_name, quantity, price from order_item where order_id = #{order_id}')\n```",
+      "expectedScriptFragments": ["db.select", "order_item", "product_name", "#{order_id}"],
+      "forbiddenScriptFragments": ["db.batchInsert", "for (var i = 0"]
+    }
+  ]
+}

@@ -7,3 +7,10 @@ out/
 .settings
 bin/
 .myeclipse
+node_modules/
+dist/
+.gitnexus
+/.claude/skills
+# demo host runtime data
+examples/magic-api-ai-demo/data/
+
