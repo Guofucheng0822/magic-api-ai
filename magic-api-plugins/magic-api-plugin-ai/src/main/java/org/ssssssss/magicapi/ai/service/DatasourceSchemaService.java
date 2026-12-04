@@ -109,15 +109,19 @@ public class DatasourceSchemaService implements ApplicationListener<ApplicationR
 	}
 
 	public String buildPrompt(String userText) {
-		String catalog = catalog(describe(), true);
+		String catalog = formatCatalog(describe(), true);
 		if (catalog.length() > PROMPT_LIMIT) {
-			catalog = catalog(describe(), false);
+			catalog = formatCatalog(describe(), false);
 		}
 		return catalog.length() > PROMPT_LIMIT ? catalog.substring(0, PROMPT_LIMIT) : catalog;
 	}
 
+	/**
+	 * Format loaded schema sources into the prompt catalog block.
+	 * Package-visible so golden / offline tests can inject fixed fixtures without a live DB.
+	 */
 	@SuppressWarnings("unchecked")
-	private static String catalog(List<Map<String, Object>> sources, boolean withComment) {
+	static String formatCatalog(List<Map<String, Object>> sources, boolean withComment) {
 		StringBuilder prompt = new StringBuilder();
 		prompt.append("下面是当前已加载的库、表和字段，直接来自数据库。用户用业务说法提问时，你自己根据表名、字段名和注释判断该查哪张表、哪个库。不要问用户表在哪个库，不要让用户补充表名。SQL 只能使用该表列出的字段。同名表在不同库的字段不一样，不能把另一个库的字段抄过来。varchar、char 用字符串比较。datetime、timestamp、date 才能和日期比较。注释写明 yyyy-MM 的字段是字符串月份。\n");
 		boolean anyTable = false;
