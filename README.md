@@ -21,6 +21,8 @@ magic-api 是一个基于Java的接口快速开发框架，编写接口将通过
 
 本仓库是 [ssssssss-team/magic-api](https://github.com/ssssssss-team/magic-api) 的二次开发 fork：在保留上游能力的基础上，支持 **JDK 17–21** 构建/运行，并提供可选插件 `magic-api-plugin-ai`——在控制台用自然语言对话，结合已加载的**数据源表结构**生成只读查询 / 接口脚本，支持多模型服务、在线执行、结果导出，以及将确认后的查询保存为新接口。详细操作见 [docs/使用指南.md](docs/使用指南.md)、[docs/本仓库改动说明.md](docs/本仓库改动说明.md)。
 
+**二次开发请使用 `develop` 分支。** GitHub 上仍打开、目标为 `master` 的 PR #1 / #2 请忽略（改动已合入 `develop`）；本说明不改变仓库的默认分支设置。AI 示例推荐通义千问（DashScope / Qwen）。
+
 【已有上千家中小型公司使用，上万名开发者用于接口配置开发。上百名开发者参与提交了功能建议，接近20多名贡献者参与。已被gitee长期推荐。从首个版本开始不断优化升级，目前版本稳定，开发者交流群活跃。参与交流QQ群④700818216】
 
 # 特性
@@ -52,9 +54,10 @@ magic-api 是一个基于Java的接口快速开发框架，编写接口将通过
 - **Maven**：3.6.3+
 - 字节码以 `--release 17` 编译；完整 reactor（含 `magic-api-servlet-jakarta`、`magic-api-plugin-springdoc`）需要 JDK 17+
 
-二次开发将产物安装到本地 Maven 仓库：
+二次开发将产物安装到本地 Maven 仓库（先切到 `develop`）：
 
 ```bash
+git checkout develop && git pull
 # 使用 JDK 17+
 mvn clean install -DskipTests
 ```
