@@ -20,6 +20,20 @@ export default {
         model: '模型',
         switchFailed: '切换模型失败，请检查配置',
         schema: '表结构',
-        schemaName: '数据源表结构'
+        schemaName: '数据源表结构',
+        createTitle: '新建接口',
+        createSaved: '接口已保存，可在下方在线试调正式路径',
+        testTitle: '在线测试',
+        testSend: '发送请求',
+        testClose: '关闭',
+        testMethod: '方法',
+        testPath: '请求路径',
+        testParams: '参数',
+        testParamValue: '参数值',
+        testRunning: '请求中…',
+        testEmptyParams: '此接口没有声明参数',
+        testHint: '对 magic-api.prefix + 分组路径发真实 HTTP 请求（含 Magic-Request-* 调试头）。「锁定」只是资源不可编辑；「远程推送」才是把接口同步到远端环境（本面板不提供推送）。',
+        testSuccess: '请求完成',
+        testFailed: '请求失败'
     }
 }
