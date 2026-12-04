@@ -33,6 +33,8 @@ magic-api:
     model: qwen-plus
     connect-timeout-ms: 5000
     read-timeout-ms: 60000
+    # 可选：/ai/create 与 /ai/crud/publish 成功后锁定「AI生成」分组（默认 false）
+    lock-after-publish: false
     rate-limit:
       enabled: true
       capacity: 20
@@ -41,6 +43,8 @@ magic-api:
 ```
 
 也可使用兼容模式 URL（`.../compatible-mode/v1/chat/completions`）；流式对话会按配置的 `api-url` 推导。
+
+`lock-after-publish: true` 时，保存/发布成功后会调用分组级联锁（与控制台「锁定分组」相同），冻结「AI生成」分组下接口，避免误改；CRUD 批量发布在整批结束后只锁一次。响应里带 `groupLocked`。
 
 ### 多提供商（`providers` 完整样例）
 
@@ -176,7 +180,7 @@ selectdb:
 |---|---|
 | `POST /ai/crud/draft` | 根据 `/ai/schema` 生成可审查草稿（JSON）。body：`datasource`、`tables`、`includeDelete` |
 | `POST /ai/crud/download` | 同上入参，返回 `magic-crud-drafts.zip`（每表目录下 `.ms`） |
-| `POST /ai/crud/publish` | 可选：发布选中的 `drafts`（走现有 `ApiCreateService` / 溯源标记） |
+| `POST /ai/crud/publish` | 可选：发布选中的 `drafts`（走现有 `ApiCreateService` / 溯源标记；若 `lock-after-publish=true` 则批末锁定目标分组） |
 
 生成不调用大模型（模板基于 skill-db 约定）；对话仍可优先使用 DashScope/Qwen。
 

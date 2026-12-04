@@ -1,6 +1,9 @@
 package org.ssssssss.magicapi.ai.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.ssssssss.magicapi.ai.config.MagicAiProperties;
 import org.ssssssss.magicapi.core.config.Constants;
 import org.ssssssss.magicapi.core.config.MagicConfiguration;
 import org.ssssssss.magicapi.core.exception.MagicAPIException;
@@ -26,13 +29,18 @@ import java.util.Objects;
 @Component
 public class ApiCreateService {
 
+	private static final Logger logger = LoggerFactory.getLogger(ApiCreateService.class);
+
 	private static final String GROUP_NAME = "AI生成";
 
 	private static final String GROUP_PATH = "/ai";
 
 	private static ApiCreateService instance;
 
-	public ApiCreateService() {
+	private final MagicAiProperties properties;
+
+	public ApiCreateService(MagicAiProperties properties) {
+		this.properties = properties;
 		instance = this;
 	}
 
@@ -44,6 +52,15 @@ public class ApiCreateService {
 	}
 
 	public Map<String, String> create(Map<String, Object> body) {
+		return create(body, true);
+	}
+
+	/**
+	 * @param applyConfiguredLock when true and {@code magic-api.ai.lock-after-publish=true},
+	 *                            lock the target group after save. Batch publish passes false
+	 *                            and locks once after all drafts succeed.
+	 */
+	public Map<String, String> create(Map<String, Object> body, boolean applyConfiguredLock) {
 		String script = text(body == null ? null : body.get("script"));
 		if (script == null || script.trim().isEmpty()) {
 			throw new IllegalArgumentException("脚本不能为空");
@@ -70,7 +87,39 @@ public class ApiCreateService {
 		if (createdAt != null) {
 			result.put(AiProvenance.OPTION_AI_CREATED_AT, createdAt);
 		}
+		boolean locked = false;
+		if (applyConfiguredLock) {
+			locked = lockPublishedGroup(resourceService, groupId);
+		}
+		result.put("groupLocked", String.valueOf(locked));
 		return result;
+	}
+
+	/**
+	 * Lock the AI publish target group when {@code magic-api.ai.lock-after-publish=true}.
+	 * Soft-fails (returns false + warn) so a lock problem does not undo a successful save.
+	 */
+	public boolean lockPublishedGroup(MagicResourceService resourceService, String groupId) {
+		if (!isLockAfterPublishEnabled()) {
+			return false;
+		}
+		if (resourceService == null || groupId == null || groupId.trim().isEmpty()) {
+			return false;
+		}
+		try {
+			boolean ok = resourceService.lock(groupId);
+			if (!ok) {
+				logger.warn("AI publish lock-after-publish failed for groupId={}", groupId);
+			}
+			return ok;
+		} catch (RuntimeException e) {
+			logger.warn("AI publish lock-after-publish error for groupId={}: {}", groupId, e.getMessage());
+			return false;
+		}
+	}
+
+	boolean isLockAfterPublishEnabled() {
+		return properties != null && properties.isLockAfterPublish();
 	}
 
 	/**
