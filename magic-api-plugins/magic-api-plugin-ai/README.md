@@ -25,13 +25,22 @@ magic-api:
   web: /magic/web
   ai:
     enabled: true
-    provider: deepseek
-    api-url: https://api.deepseek.com/chat/completions
+    provider: dashscope
+    api-url: https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions
     api-key: ${MAGIC_API_AI_API_KEY:}
-    model: deepseek-chat
+    model: qwen-plus
+    connect-timeout-ms: 5000
+    read-timeout-ms: 60000
+    rate-limit:
+      enabled: true
+      capacity: 20
+      refill-tokens: 20
+      refill-period-ms: 60000
 ```
 
-`provider` 还可以是 `openai`、`claude`、`dashscope`、`zhipu`、`minimax`。属性名是 `enabled`，不是 `enable`。
+`provider` 还可以是 `openai`、`claude`、`deepseek`、`zhipu`、`minimax`。属性名是 `enabled`，不是 `enable`。默认示例与千问 / DashScope 一致。
+
+`GET /ai/status` 返回 `enabled`、`provider`、`model`、`apiKeyConfigured`（布尔，不回传密钥）等运维字段。未配置提供商时 chat 接口返回 HTTP 400；chat/query 超限返回 HTTP 429。
 
 ## 使用
 

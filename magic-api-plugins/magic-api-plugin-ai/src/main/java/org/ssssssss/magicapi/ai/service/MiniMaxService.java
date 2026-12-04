@@ -36,12 +36,20 @@ public class MiniMaxService implements AiService {
     private final String model;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final RestTemplate restTemplate;
+    private final int connectTimeoutMs;
+    private final int readTimeoutMs;
 
     public MiniMaxService(String apiUrl, String apiKey, String model) {
+        this(apiUrl, apiKey, model, AiHttpSupport.DEFAULT_CONNECT_TIMEOUT_MS, AiHttpSupport.DEFAULT_READ_TIMEOUT_MS);
+    }
+
+    public MiniMaxService(String apiUrl, String apiKey, String model, int connectTimeoutMs, int readTimeoutMs) {
         this.apiUrl = apiUrl != null && !apiUrl.isEmpty() ? apiUrl : "https://api.minimax.chat/v1/text/chatcompletion_v2";
         this.apiKey = apiKey;
         this.model = model != null && !model.isEmpty() ? model : "abab6.5s-chat";
-        this.restTemplate = new RestTemplate();
+        this.connectTimeoutMs = connectTimeoutMs;
+        this.readTimeoutMs = readTimeoutMs;
+        this.restTemplate = AiHttpSupport.createRestTemplate(connectTimeoutMs, readTimeoutMs);
     }
 
     private ArrayNode buildMessages(AiChatRequest request) {
@@ -137,6 +145,7 @@ public class MiniMaxService implements AiService {
             String jsonBody = objectMapper.writeValueAsString(requestBody);
 
             HttpURLConnection conn = (HttpURLConnection) new URL(apiUrl).openConnection();
+            AiHttpSupport.applyTimeouts(conn, connectTimeoutMs, readTimeoutMs);
             conn.setRequestMethod("POST");
             conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type", "application/json");
