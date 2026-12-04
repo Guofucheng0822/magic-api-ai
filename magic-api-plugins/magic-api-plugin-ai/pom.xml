@@ -81,28 +81,8 @@
             </plugin>
 
 
-            <plugin>
-                <artifactId>maven-resources-plugin</artifactId>
-                <version>3.2.0</version>
-                <executions>
-                    <execution>
-                        <id>copy-resource</id>
-                        <phase>generate-resources</phase>
-                        <goals>
-                            <goal>copy-resources</goal>
-                        </goals>
-                        <configuration>
-                            <skip>${skip.npm}</skip>
-                            <outputDirectory>${basedir}/target/classes/magic-editor/plugins</outputDirectory>
-                            <resources>
-                                <resource>
-                                    <directory>${basedir}/src/console/dist</directory>
-                                </resource>
-                            </resources>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
+            <!-- Console Vite outDir is src/main/resources/magic-editor/plugins;
+                 process-resources packages that single artifact path. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
