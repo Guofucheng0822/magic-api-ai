@@ -105,14 +105,24 @@ public interface MagicResourceService {
 	void export(String groupId, List<SelectedResource> resources, OutputStream os) throws IOException;
 
 	/**
-	 * 锁定资源
+	 * 锁定资源或分组。分组时级联锁定子分组与组内全部资源。
 	 */
 	boolean lock(String id);
 
 	/**
-	 * 解锁资源
+	 * 解锁资源或分组。分组时级联解锁子分组与组内全部资源。
 	 */
 	boolean unlock(String id);
+
+	/**
+	 * 批量锁定资源/分组（每个 id 语义与 {@link #lock(String)} 相同）。
+	 */
+	boolean lock(List<String> ids);
+
+	/**
+	 * 批量解锁资源/分组（每个 id 语义与 {@link #unlock(String)} 相同）。
+	 */
+	boolean unlock(List<String> ids);
 
 	boolean upload(InputStream inputStream, boolean full) throws IOException;
 
