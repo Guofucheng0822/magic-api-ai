@@ -57,6 +57,21 @@ public class MagicAiProperties {
     private String model = "gpt-3.5-turbo";
 
     /**
+     * HTTP connect timeout for upstream AI providers (milliseconds).
+     */
+    private int connectTimeoutMs = 5_000;
+
+    /**
+     * HTTP read timeout for upstream AI providers (milliseconds).
+     */
+    private int readTimeoutMs = 60_000;
+
+    /**
+     * Per-user / per-IP token-bucket rate limit for chat/query endpoints.
+     */
+    private RateLimitConfig rateLimit = new RateLimitConfig();
+
+    /**
      * 获取有效的提供商配置。
      * 如果配置了 providers map 则直接返回；
      * 否则从旧的单提供商字段合成一个单条目 map，实现向下兼容。
@@ -141,6 +156,88 @@ public class MagicAiProperties {
 
     public void setModel(String model) {
         this.model = model;
+    }
+
+    public int getConnectTimeoutMs() {
+        return connectTimeoutMs;
+    }
+
+    public void setConnectTimeoutMs(int connectTimeoutMs) {
+        this.connectTimeoutMs = connectTimeoutMs;
+    }
+
+    public int getReadTimeoutMs() {
+        return readTimeoutMs;
+    }
+
+    public void setReadTimeoutMs(int readTimeoutMs) {
+        this.readTimeoutMs = readTimeoutMs;
+    }
+
+    public RateLimitConfig getRateLimit() {
+        return rateLimit;
+    }
+
+    public void setRateLimit(RateLimitConfig rateLimit) {
+        this.rateLimit = rateLimit;
+    }
+
+    /**
+     * Token-bucket rate limit settings.
+     */
+    public static class RateLimitConfig {
+
+        /**
+         * Whether rate limiting is enabled.
+         */
+        private boolean enabled = true;
+
+        /**
+         * Max burst tokens per key.
+         */
+        private int capacity = 20;
+
+        /**
+         * Tokens refilled each period.
+         */
+        private int refillTokens = 20;
+
+        /**
+         * Refill period in milliseconds (default 1 minute).
+         */
+        private long refillPeriodMs = 60_000L;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public int getCapacity() {
+            return capacity;
+        }
+
+        public void setCapacity(int capacity) {
+            this.capacity = capacity;
+        }
+
+        public int getRefillTokens() {
+            return refillTokens;
+        }
+
+        public void setRefillTokens(int refillTokens) {
+            this.refillTokens = refillTokens;
+        }
+
+        public long getRefillPeriodMs() {
+            return refillPeriodMs;
+        }
+
+        public void setRefillPeriodMs(long refillPeriodMs) {
+            this.refillPeriodMs = refillPeriodMs;
+        }
     }
 
     /**
