@@ -2,7 +2,7 @@
 
 在 Magic-API 控制台里用对话查询已接入的数据库，并把确认过的查询保存成接口。
 
-完整改动见仓库根目录 [docs/本仓库改动说明.md](../../../docs/本仓库改动说明.md)。
+完整改动见仓库根目录 [docs/本仓库改动说明.md](../../../docs/本仓库改动说明.md)。二次开发步骤见 [docs/使用指南.md](../../../docs/使用指南.md)。
 
 ## 引入
 
@@ -18,7 +18,9 @@
 
 ## 配置
 
-密钥放在环境变量或业务工程配置里，不要写进本仓库。
+密钥放在环境变量或业务工程配置里，不要写进本仓库。属性名是 **`enabled` / `api-url`**（不是 `enable` / `base-url`）。**默认推荐通义千问（DashScope / Qwen）**，与根 README、使用指南、示例宿主一致。
+
+### 单提供商（推荐：DashScope / 通义千问）
 
 ```yaml
 magic-api:
@@ -26,7 +28,7 @@ magic-api:
   ai:
     enabled: true
     provider: dashscope
-    api-url: https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions
+    api-url: https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation
     api-key: ${MAGIC_API_AI_API_KEY:}
     model: qwen-plus
     connect-timeout-ms: 5000
@@ -38,7 +40,67 @@ magic-api:
       refill-period-ms: 60000
 ```
 
-`provider` 还可以是 `openai`、`claude`、`deepseek`、`zhipu`、`minimax`。属性名是 `enabled`，不是 `enable`。默认示例与千问 / DashScope 一致。
+也可使用兼容模式 URL（`.../compatible-mode/v1/chat/completions`）；流式对话会按配置的 `api-url` 推导。
+
+### 多提供商（`providers` 完整样例）
+
+配置了 `providers` 后以 map 为准；用 `active-provider` / `active-model` 指定默认选择：
+
+```yaml
+magic-api:
+  web: /magic/web
+  ai:
+    enabled: true
+    active-provider: dashscope
+    active-model: qwen-plus
+    connect-timeout-ms: 5000
+    read-timeout-ms: 60000
+    rate-limit:
+      enabled: true
+      capacity: 20
+      refill-tokens: 20
+      refill-period-ms: 60000
+    providers:
+      dashscope:
+        label: 通义千问
+        api-url: https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation
+        api-key: ${MAGIC_API_AI_API_KEY:}
+        model: qwen-plus
+        models:
+          - qwen-plus
+          - qwen-turbo
+          - qwen-max
+      deepseek:
+        label: DeepSeek
+        api-url: https://api.deepseek.com/chat/completions
+        api-key: ${MAGIC_API_AI_DEEPSEEK_API_KEY:}
+        model: deepseek-chat
+        models:
+          - deepseek-chat
+          - deepseek-reasoner
+      openai:
+        label: OpenAI
+        api-url: https://api.openai.com/v1/chat/completions
+        api-key: ${MAGIC_API_AI_OPENAI_API_KEY:}
+        model: gpt-4o-mini
+        models:
+          - gpt-4o-mini
+          - gpt-4o
+```
+
+`providers` 的 key 还可以是 `claude`、`zhipu`、`minimax`。
+
+### 附录：单提供商 DeepSeek
+
+```yaml
+magic-api:
+  ai:
+    enabled: true
+    provider: deepseek
+    api-url: https://api.deepseek.com/chat/completions
+    api-key: ${MAGIC_API_AI_API_KEY:}
+    model: deepseek-chat
+```
 
 `GET /ai/status` 返回 `enabled`、`provider`、`model`、`apiKeyConfigured`（布尔，不回传密钥）等运维字段。未配置提供商时 chat 接口返回 HTTP 400；chat/query 超限返回 HTTP 429。
 

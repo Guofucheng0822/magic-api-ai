@@ -89,7 +89,7 @@ magic-api.resource.location=/data/magic-api
 
 引入 `magic-api-plugin-ai` 后，可在控制台用 **`Ctrl+Shift+A`** 或数据源树中的 AI 入口打开对话：助手会读取已加载库表的 **schema**，按业务说法生成**只读** magic-script 并执行；查询结果可导出 CSV，接口文档可导出 Markdown；确认后可填写名称/路径/方法保存为**新接口**（不覆盖当前打开的接口）。
 
-配置属性以代码为准（`MagicAiProperties`，前缀 `magic-api.ai`）：**`enabled`**（不是 `enable`）、**`provider`**、**`api-url`**、**`api-key`**、**`model`**；也支持 `providers` 多提供商映射与 `active-provider` / `active-model`。
+配置属性以代码为准（`MagicAiProperties`，前缀 `magic-api.ai`）：**`enabled`**（不是 `enable`）、**`provider`**、**`api-url`**（不是 `base-url`）、**`api-key`**、**`model`**；也支持 `providers` 多提供商映射与 `active-provider` / `active-model`。**默认推荐通义千问（DashScope / Qwen）**；其它厂商见下方附录。
 
 ```xml
 <!-- 可选：本 fork 的 AI 对话插件 -->
@@ -100,12 +100,15 @@ magic-api.resource.location=/data/magic-api
 </dependency>
 ```
 
-单提供商示例（DashScope / 通义千问）：
+### 单提供商（推荐：DashScope / 通义千问）
+
+与示例宿主 [`examples/magic-api-ai-demo`](examples/magic-api-ai-demo/README.md) 一致：
 
 ```yaml
 magic-api:
   web: /magic/web
   ai:
+    # 属性名是 enabled / api-url（不是 enable / base-url）
     enabled: true
     provider: dashscope
     api-url: https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation
@@ -113,7 +116,63 @@ magic-api:
     model: qwen-plus
 ```
 
-DeepSeek 示例（与插件 README 一致）：
+### 多提供商（`providers` 完整样例）
+
+配置了 `providers` 后，以 map 为准（顶层单提供商字段不再合成）；用 `active-provider` / `active-model` 指定默认选择：
+
+```yaml
+magic-api:
+  web: /magic/web
+  ai:
+    enabled: true
+    active-provider: dashscope
+    active-model: qwen-plus
+    connect-timeout-ms: 5000
+    read-timeout-ms: 60000
+    rate-limit:
+      enabled: true
+      capacity: 20
+      refill-tokens: 20
+      refill-period-ms: 60000
+    providers:
+      dashscope:
+        label: 通义千问
+        api-url: https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation
+        api-key: ${MAGIC_API_AI_API_KEY:}
+        model: qwen-plus
+        models:
+          - qwen-plus
+          - qwen-turbo
+          - qwen-max
+      deepseek:
+        label: DeepSeek
+        api-url: https://api.deepseek.com/chat/completions
+        api-key: ${MAGIC_API_AI_DEEPSEEK_API_KEY:}
+        model: deepseek-chat
+        models:
+          - deepseek-chat
+          - deepseek-reasoner
+      openai:
+        label: OpenAI
+        api-url: https://api.openai.com/v1/chat/completions
+        api-key: ${MAGIC_API_AI_OPENAI_API_KEY:}
+        model: gpt-4o-mini
+        models:
+          - gpt-4o-mini
+          - gpt-4o
+```
+
+`providers` 的 key 还可为 `claude`、`zhipu`、`minimax`。ClickHouse / Redis / Doris / SelectDB 按需另加对应 `magic-api-plugin-*`。
+
+启动前设置环境变量（勿把 Key 写入仓库）：
+
+```bash
+export MAGIC_API_AI_API_KEY=sk-xxxxxxxx
+```
+
+#### 附录：单提供商 DeepSeek
+
+仅在不需要多厂商时，可把顶层 `provider` 改成 DeepSeek：
 
 ```yaml
 magic-api:
@@ -123,14 +182,6 @@ magic-api:
     api-url: https://api.deepseek.com/chat/completions
     api-key: ${MAGIC_API_AI_API_KEY:}
     model: deepseek-chat
-```
-
-`provider` 还可为 `openai`、`claude`、`zhipu`、`minimax`。ClickHouse / Redis / Doris / SelectDB 按需另加对应 `magic-api-plugin-*`。
-
-启动前设置环境变量（勿把 Key 写入仓库）：
-
-```bash
-export MAGIC_API_AI_API_KEY=sk-xxxxxxxx
 ```
 
 - 二次开发步骤与验证清单：[docs/使用指南.md](docs/使用指南.md)
