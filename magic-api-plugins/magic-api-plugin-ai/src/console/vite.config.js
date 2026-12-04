@@ -6,9 +6,12 @@ import pkg from './package.json'
 export default {
     base: './',
     build: {
-        minify: false,
+        // Single committed artifact path Maven packages via process-resources.
+        // CI may skip npm (-Dskip.npm=true) and still ship this file.
+        outDir: path.resolve(__dirname, '../main/resources/magic-editor/plugins'),
+        emptyOutDir: false,
+        minify: 'esbuild',
         cssCodeSplit: true,
-        outDir: 'dist',
         lib: {
             target: 'esnext',
             formats: ['iife'],
