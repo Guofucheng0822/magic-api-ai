@@ -8,14 +8,19 @@ import org.springframework.context.ApplicationListener;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.stereotype.Component;
+import org.ssssssss.magicapi.ai.config.MagicAiProperties;
 import org.ssssssss.magicapi.datasource.model.MagicDynamicDataSource;
 
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 读取已注册数据源的表和字段，供数据源面板和 AI 提示词使用。
@@ -39,13 +44,17 @@ public class DatasourceSchemaService implements ApplicationListener<ApplicationR
 
 	private final ApplicationContext applicationContext;
 
+	private final MagicAiProperties properties;
+
 	private volatile List<Map<String, Object>> cached;
 
 	private volatile long cachedAt;
 
-	public DatasourceSchemaService(MagicDynamicDataSource dataSource, ApplicationContext applicationContext) {
+	public DatasourceSchemaService(MagicDynamicDataSource dataSource, ApplicationContext applicationContext,
+								   MagicAiProperties properties) {
 		this.dataSource = dataSource;
 		this.applicationContext = applicationContext;
+		this.properties = properties;
 		instance = this;
 	}
 
@@ -115,7 +124,20 @@ public class DatasourceSchemaService implements ApplicationListener<ApplicationR
 		for (Map<String, Object> source : sources) {
 			String key = String.valueOf(source.get("key"));
 			if ("redis".equals(source.get("kind"))) {
-				prompt.append("[redis] 没有表。\n");
+				prompt.append("[redis] 没有表。");
+				List<String> keys = (List<String>) source.get("keys");
+				if (keys != null && !keys.isEmpty()) {
+					prompt.append(" 示例 key：");
+					for (int i = 0; i < keys.size(); i++) {
+						if (i > 0) {
+							prompt.append(", ");
+						}
+						prompt.append(keys.get(i));
+					}
+					prompt.append("。\n");
+				} else {
+					prompt.append("\n");
+				}
 				continue;
 			}
 			prompt.append("[").append(key).append("] 查询写法 ").append(source.get("usage")).append("\n");
@@ -251,7 +273,7 @@ public class DatasourceSchemaService implements ApplicationListener<ApplicationR
 			if (tables.isEmpty() && !clickHouse) {
 				tables = metaTables(meta);
 			}
-			source.put("tables", tables);
+			source.put("tables", filterTables(tables, schemaConfig()));
 			source.put("label", source.get("name") + "（" + usage(key) + "）");
 		} catch (Exception e) {
 			logger.warn("读取数据源 {} 表结构失败: {}", key, e.getMessage());
@@ -259,6 +281,59 @@ public class DatasourceSchemaService implements ApplicationListener<ApplicationR
 			source.put("label", source.get("name") + "（" + usage(key) + "）");
 		}
 		return source;
+	}
+
+	private MagicAiProperties.SchemaConfig schemaConfig() {
+		return properties == null || properties.getSchema() == null
+				? new MagicAiProperties.SchemaConfig()
+				: properties.getSchema();
+	}
+
+	/**
+	 * Apply include/exclude table lists. Include (if non-empty) keeps only matching names;
+	 * exclude always drops matches. Matching is case-insensitive exact table name.
+	 */
+	static List<Map<String, Object>> filterTables(List<Map<String, Object>> tables,
+												  MagicAiProperties.SchemaConfig config) {
+		if (tables == null || tables.isEmpty()) {
+			return tables == null ? new ArrayList<>() : tables;
+		}
+		MagicAiProperties.SchemaConfig schema = config == null ? new MagicAiProperties.SchemaConfig() : config;
+		Set<String> include = normalizeNames(schema.getIncludeTables());
+		Set<String> exclude = normalizeNames(schema.getExcludeTables());
+		if (include.isEmpty() && exclude.isEmpty()) {
+			return tables;
+		}
+		List<Map<String, Object>> filtered = new ArrayList<>();
+		for (Map<String, Object> table : tables) {
+			String name = table.get("name") == null ? "" : String.valueOf(table.get("name"));
+			String normalized = name.toLowerCase(Locale.ROOT);
+			if (!include.isEmpty() && !include.contains(normalized)) {
+				continue;
+			}
+			if (!exclude.isEmpty() && exclude.contains(normalized)) {
+				continue;
+			}
+			filtered.add(table);
+		}
+		return filtered;
+	}
+
+	private static Set<String> normalizeNames(Collection<String> names) {
+		Set<String> normalized = new HashSet<>();
+		if (names == null) {
+			return normalized;
+		}
+		for (String name : names) {
+			if (name == null) {
+				continue;
+			}
+			String trimmed = name.trim();
+			if (!trimmed.isEmpty()) {
+				normalized.add(trimmed.toLowerCase(Locale.ROOT));
+			}
+		}
+		return normalized;
 	}
 
 	private List<Map<String, Object>> mysqlTables(MagicDynamicDataSource.DataSourceNode node) {
@@ -375,18 +450,31 @@ public class DatasourceSchemaService implements ApplicationListener<ApplicationR
 		source.put("usage", "redis.get / redis.scan");
 		source.put("label", "Redis（redis.get / redis.scan，只读）");
 		source.put("tables", new ArrayList<>());
+		MagicAiProperties.SchemaConfig schema = schemaConfig();
+		List<String> keys = schema.isRedisKeySample()
+				? sampleRedisKeys(template, schema.getRedisKeySampleLimit())
+				: new ArrayList<>();
+		source.put("keys", keys);
+		return source;
+	}
+
+	private List<String> sampleRedisKeys(RedisTemplate<?, ?> template, int limit) {
 		List<String> keys = new ArrayList<>();
+		int max = Math.max(0, limit);
+		if (max == 0) {
+			return keys;
+		}
 		Object cursor = null;
 		try {
-			ScanOptions options = ScanOptions.scanOptions().match("*").count(20).build();
+			ScanOptions options = ScanOptions.scanOptions().match("*").count(max).build();
 			cursor = template.getClass().getMethod("scan", ScanOptions.class).invoke(template, options);
 			java.lang.reflect.Method hasNext = cursor.getClass().getMethod("hasNext");
 			java.lang.reflect.Method next = cursor.getClass().getMethod("next");
-			while ((Boolean) hasNext.invoke(cursor) && keys.size() < 20) {
+			while ((Boolean) hasNext.invoke(cursor) && keys.size() < max) {
 				keys.add(String.valueOf(next.invoke(cursor)));
 			}
 		} catch (Exception e) {
-			source.put("error", e.getMessage());
+			logger.debug("Redis key 采样失败: {}", e.getMessage());
 		} finally {
 			if (cursor != null) {
 				try {
@@ -396,8 +484,7 @@ public class DatasourceSchemaService implements ApplicationListener<ApplicationR
 				}
 			}
 		}
-		source.put("keys", keys);
-		return source;
+		return keys;
 	}
 
 	@SuppressWarnings("rawtypes")

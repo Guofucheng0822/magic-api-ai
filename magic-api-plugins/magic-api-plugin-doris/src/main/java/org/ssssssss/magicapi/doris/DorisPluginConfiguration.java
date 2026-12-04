@@ -40,7 +40,8 @@ public class DorisPluginConfiguration implements MagicPluginConfiguration {
 		String username = environment.getProperty("doris.username", "root");
 		String password = environment.getProperty("doris.password", "");
 		String database = environment.getProperty("doris.db", "");
-		String url = jdbcUrl(address, database);
+		boolean useSsl = environment.getProperty("doris.use-ssl", Boolean.class, Boolean.TRUE);
+		String url = jdbcUrl(address, database, useSsl);
 		Class<?> type = Class.forName("com.mysql.cj.jdbc.MysqlDataSource");
 		Object source = type.getDeclaredConstructor().newInstance();
 		type.getMethod("setUrl", String.class).invoke(source, url);
@@ -49,7 +50,15 @@ public class DorisPluginConfiguration implements MagicPluginConfiguration {
 		return (DataSource) source;
 	}
 
+	/**
+	 * Build JDBC URL. When the address does not already set {@code useSSL}, default to SSL on
+	 * ({@code doris.use-ssl}, default {@code true}); set {@code doris.use-ssl=false} for local plain MySQL protocol.
+	 */
 	static String jdbcUrl(String address, String database) {
+		return jdbcUrl(address, database, true);
+	}
+
+	static String jdbcUrl(String address, String database, boolean useSsl) {
 		String url = address.trim();
 		if (!url.startsWith("jdbc:")) {
 			url = "jdbc:mysql://" + url;
@@ -64,7 +73,8 @@ public class DorisPluginConfiguration implements MagicPluginConfiguration {
 			}
 		}
 		if (!url.toLowerCase().contains("usessl=")) {
-			url = url + (url.contains("?") ? "&" : "?") + "useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai";
+			url = url + (url.contains("?") ? "&" : "?")
+					+ "useUnicode=true&characterEncoding=utf-8&useSSL=" + useSsl + "&serverTimezone=Asia/Shanghai";
 		}
 		return url;
 	}

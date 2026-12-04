@@ -72,6 +72,11 @@ public class MagicAiProperties {
     private RateLimitConfig rateLimit = new RateLimitConfig();
 
     /**
+     * Schema injection for AI prompts and /ai/schema (table allowlist + Redis key sampling).
+     */
+    private SchemaConfig schema = new SchemaConfig();
+
+    /**
      * 获取有效的提供商配置。
      * 如果配置了 providers map 则直接返回；
      * 否则从旧的单提供商字段合成一个单条目 map，实现向下兼容。
@@ -180,6 +185,72 @@ public class MagicAiProperties {
 
     public void setRateLimit(RateLimitConfig rateLimit) {
         this.rateLimit = rateLimit;
+    }
+
+    public SchemaConfig getSchema() {
+        return schema;
+    }
+
+    public void setSchema(SchemaConfig schema) {
+        this.schema = schema == null ? new SchemaConfig() : schema;
+    }
+
+    /**
+     * Controls which JDBC tables (and optional Redis key samples) enter AI prompts / schema UI.
+     */
+    public static class SchemaConfig {
+
+        /**
+         * When non-empty, only these table names are kept (case-insensitive; exact match).
+         */
+        private List<String> includeTables = new ArrayList<>();
+
+        /**
+         * Table names to drop from schema (case-insensitive; exact match). Applied after include.
+         */
+        private List<String> excludeTables = new ArrayList<>();
+
+        /**
+         * Whether to SCAN sample Redis keys into schema/prompt. Default off (safer for production).
+         */
+        private boolean redisKeySample = false;
+
+        /**
+         * Max Redis keys to sample when {@link #redisKeySample} is true.
+         */
+        private int redisKeySampleLimit = 20;
+
+        public List<String> getIncludeTables() {
+            return includeTables;
+        }
+
+        public void setIncludeTables(List<String> includeTables) {
+            this.includeTables = includeTables == null ? new ArrayList<>() : includeTables;
+        }
+
+        public List<String> getExcludeTables() {
+            return excludeTables;
+        }
+
+        public void setExcludeTables(List<String> excludeTables) {
+            this.excludeTables = excludeTables == null ? new ArrayList<>() : excludeTables;
+        }
+
+        public boolean isRedisKeySample() {
+            return redisKeySample;
+        }
+
+        public void setRedisKeySample(boolean redisKeySample) {
+            this.redisKeySample = redisKeySample;
+        }
+
+        public int getRedisKeySampleLimit() {
+            return redisKeySampleLimit;
+        }
+
+        public void setRedisKeySampleLimit(int redisKeySampleLimit) {
+            this.redisKeySampleLimit = redisKeySampleLimit;
+        }
     }
 
     /**
