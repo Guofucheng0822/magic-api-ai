@@ -149,8 +149,19 @@ selectdb:
 2. 用业务说法描述要查的数据。助手按已加载的库表生成只读脚本并执行。
 3. 查询结果可以导出 CSV。回复内容是接口文档时，可以导出 Markdown。
 4. 需要留成接口时，在面板里填写名称、路径、方法和参数后保存。保存的是新接口，不覆盖当前打开的接口。
+5. 在数据源表结构中点选一张表后，可「生成 CRUD 草稿」：按 schema 确定性生成 list/get/create/update（可选 delete）脚本，**默认不发布**。可预览、下载 `.ms` zip（给 Cursor/IDE），或确认后保存（需 `SAVE`）。
 
 会话历史保存在当前浏览器，换浏览器或清除站点数据后不再保留。
+
+## Schema → CRUD 草稿
+
+| 接口 | 说明 |
+|---|---|
+| `POST /ai/crud/draft` | 根据 `/ai/schema` 生成可审查草稿（JSON）。body：`datasource`、`tables`、`includeDelete` |
+| `POST /ai/crud/download` | 同上入参，返回 `magic-crud-drafts.zip`（每表目录下 `.ms`） |
+| `POST /ai/crud/publish` | 可选：发布选中的 `drafts`（走现有 `ApiCreateService` / 溯源标记） |
+
+生成不调用大模型（模板基于 skill-db 约定）；对话仍可优先使用 DashScope/Qwen。
 
 ## 权限与只读沙箱
 
@@ -158,8 +169,8 @@ AI 端点在登录之外还会校验控制台权限（与 Magic 资源权限一�
 
 | 接口 | 权限 |
 |---|---|
-| `/ai/schema`、`/ai/query` | `VIEW` |
-| `/ai/export` | `DOWNLOAD` |
-| `/ai/create` | `SAVE`（且不允许只读模式） |
+| `/ai/schema`、`/ai/query`、`/ai/crud/draft` | `VIEW` |
+| `/ai/export`、`/ai/crud/download` | `DOWNLOAD` |
+| `/ai/create`、`/ai/crud/publish` | `SAVE`（且不允许只读模式） |
 
 `/ai/query` 与 `/ai/export` 只执行只读脚本：须包含 `select*` / Redis 只读调用；禁止写入 SQL/`db.update` 等；并拒绝 `import`、反射、`Runtime`/`ProcessBuilder` 等危险互操作。

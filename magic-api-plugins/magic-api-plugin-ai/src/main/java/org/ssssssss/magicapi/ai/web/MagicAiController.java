@@ -16,6 +16,7 @@ import org.ssssssss.magicapi.ai.service.AiRateLimiter;
 import org.ssssssss.magicapi.ai.service.AiService;
 import org.ssssssss.magicapi.ai.service.AiServiceManager;
 import org.ssssssss.magicapi.ai.service.ApiCreateService;
+import org.ssssssss.magicapi.ai.service.CrudDraftService;
 import org.ssssssss.magicapi.ai.service.DatasourceSchemaService;
 import org.ssssssss.magicapi.ai.service.ScriptQueryService;
 import org.ssssssss.magicapi.core.annotation.Valid;
@@ -218,6 +219,59 @@ public class MagicAiController extends MagicController implements MagicException
             return new JsonBean<>(ApiCreateService.get().create(body));
         } catch (Exception e) {
             logger.warn("新建接口失败: {}", e.getMessage());
+            return new JsonBean<>(-1, e.getMessage());
+        }
+    }
+
+    /**
+     * Schema → per-table list/get/create/update[/delete] Magic-script drafts (not published).
+     * Requires VIEW. Prefer reviewing drafts or downloading .ms zip before SAVE publish.
+     */
+    @PostMapping("/ai/crud/draft")
+    @ResponseBody
+    @Valid(authorization = Authorization.VIEW)
+    public JsonBean<Map<String, Object>> crudDraft(@RequestBody(required = false) Map<String, Object> body) {
+        try {
+            return new JsonBean<>(CrudDraftService.get().draft(body));
+        } catch (Exception e) {
+            logger.warn("生成 CRUD 草稿失败: {}", e.getMessage());
+            return new JsonBean<>(-1, e.getMessage());
+        }
+    }
+
+    /**
+     * Download CRUD drafts as a zip of {@code .ms} files (IDE / Cursor friendly).
+     */
+    @PostMapping("/ai/crud/download")
+    @Valid(authorization = Authorization.DOWNLOAD)
+    public ResponseEntity<byte[]> crudDownload(@RequestBody(required = false) Map<String, Object> body) {
+        try {
+            byte[] zip = CrudDraftService.get().downloadZip(body);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"magic-crud-drafts.zip\"")
+                    .contentType(new MediaType("application", "zip"))
+                    .body(zip);
+        } catch (Exception e) {
+            logger.warn("下载 CRUD 草稿失败: {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .contentType(MediaType.TEXT_PLAIN)
+                    .body(e.getMessage() == null
+                            ? "下载失败".getBytes(java.nio.charset.StandardCharsets.UTF_8)
+                            : e.getMessage().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+    }
+
+    /**
+     * Opt-in publish of selected CRUD drafts. Requires SAVE (same as /ai/create); not auto-run by draft.
+     */
+    @PostMapping("/ai/crud/publish")
+    @ResponseBody
+    @Valid(authorization = Authorization.SAVE, readonly = false)
+    public JsonBean<Map<String, Object>> crudPublish(@RequestBody Map<String, Object> body) {
+        try {
+            return new JsonBean<>(CrudDraftService.get().publish(body));
+        } catch (Exception e) {
+            logger.warn("发布 CRUD 草稿失败: {}", e.getMessage());
             return new JsonBean<>(-1, e.getMessage());
         }
     }
