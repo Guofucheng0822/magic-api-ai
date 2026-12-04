@@ -10,6 +10,7 @@ import org.springframework.context.annotation.Configuration;
 import org.ssssssss.magicapi.ai.service.AiRateLimiter;
 import org.ssssssss.magicapi.ai.service.AiServiceManager;
 import org.ssssssss.magicapi.ai.web.MagicAiController;
+import org.ssssssss.magicapi.core.config.MagicAPIProperties;
 import org.ssssssss.magicapi.core.config.MagicPluginConfiguration;
 import org.ssssssss.magicapi.core.model.Plugin;
 import org.ssssssss.magicapi.core.web.MagicControllerRegister;
@@ -27,8 +28,11 @@ public class MagicAiConfiguration implements MagicPluginConfiguration {
 
     private final MagicAiProperties properties;
 
-    public MagicAiConfiguration(MagicAiProperties properties) {
+    private final MagicAPIProperties magicApiProperties;
+
+    public MagicAiConfiguration(MagicAiProperties properties, MagicAPIProperties magicApiProperties) {
         this.properties = properties;
+        this.magicApiProperties = magicApiProperties;
         logger.info("Magic AI Coding 模块已启用");
     }
 
@@ -52,7 +56,7 @@ public class MagicAiConfiguration implements MagicPluginConfiguration {
         AiServiceManager manager = aiServiceManager();
         AiRateLimiter limiter = aiRateLimiter();
         return (mapping, configuration) -> {
-            mapping.registerController(new MagicAiController(configuration, manager, limiter));
+            mapping.registerController(new MagicAiController(configuration, manager, limiter, magicApiProperties));
             logger.info("AI Coding 控制器已注册");
         };
     }
