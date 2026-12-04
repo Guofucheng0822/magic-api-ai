@@ -106,7 +106,31 @@ magic-api:
     model: deepseek-chat
 ```
 
-`GET /ai/status` 返回 `enabled`、`provider`、`model`、`apiKeyConfigured`（布尔，不回传密钥）等运维字段。未配置提供商时 chat 接口返回 HTTP 400；chat/query 超限返回 HTTP 429。
+`GET /ai/status` 返回 `enabled`、`provider`、`model`、`apiKeyConfigured`（布尔，不回传密钥）等运维字段，并附带已注册数据源的安全摘要：`datasources[]`（`key` / `name` / `reachable` / `poolType` / 可选 `pool` 计数）、`datasourcesHealthy`、`reconnectGuidance`。**不会**回传密码、用户名或 JDBC URL；错误信息会脱敏。未配置提供商时 chat 接口返回 HTTP 400；chat/query 超限返回 HTTP 429。
+
+### 长闲置断连（upstream #114）与连接池校验
+
+演示环境或长驻进程在数据库 `wait_timeout` / kill session 后，连接池里可能残留失效连接，AI 查询会间歇失败。请在宿主数据源开启「借出前校验」（与通义千问 / DashScope 联调无关，是 JDBC 池配置）：
+
+```yaml
+# HikariCP（Spring Boot 2.7 默认）
+spring:
+  datasource:
+    hikari:
+      connection-test-query: SELECT 1
+      max-lifetime: 1700000   # 建议小于 DB wait_timeout
+      keepalive-time: 300000  # 可选：空闲保活
+
+# 若使用 Druid
+spring:
+  datasource:
+    druid:
+      test-on-borrow: true
+      validation-query: SELECT 1
+      test-while-idle: true
+```
+
+排障：先 `GET {web}/ai/status`，看 `datasources[].reachable` 与 `datasourcesHealthy`；若为 false，按上面启用校验并确认数据库存活后再用千问（如 `qwen-plus`）发起查询。
 
 ### 远程推送（环境晋升）
 
