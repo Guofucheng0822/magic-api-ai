@@ -91,3 +91,18 @@ Expect `enabled=true`, `provider=dashscope`, `model=qwen-plus` when the profile 
 | `application-mysql.yml` | MySQL datasource + schema |
 
 Do **not** commit API keys. Always inject via `MAGIC_API_AI_API_KEY`.
+
+## Security notes (local demo)
+
+This demo intentionally leaves `magic-api.security.username` / `password` empty and sets `magic-api.security.allow-anonymous: true` so the console and AI create/save path work without a login wall.
+
+**Do not copy that into production.** Defaults are fail-closed:
+
+| Knob | Default | Effect |
+|------|---------|--------|
+| `magic-api.security.username` + `password` | unset | When both unset and `allow-anonymous=false`, SAVE / DELETE / PUSH / UPLOAD (and `/datasource/jdbc/test`) are refused |
+| `magic-api.security.allow-anonymous` | `false` | Explicit opt-in for anonymous mutations (demo only) |
+| `magic-api.push.allowed-hosts` | `[]` | Empty allowlist disables outbound `/push`; HTTPS-only by default |
+| JDBC test drivers | built-in allowlist | Arbitrary `Class.forName` is rejected; extend via `magic-api.security.allowed-jdbc-drivers` |
+
+Upstream references: [#138](https://github.com/ssssssss-team/magic-api/issues/138), [#139](https://github.com/ssssssss-team/magic-api/issues/139), [#140](https://github.com/ssssssss-team/magic-api/issues/140).

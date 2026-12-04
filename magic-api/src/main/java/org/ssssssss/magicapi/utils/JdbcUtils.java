@@ -22,7 +22,10 @@ public class JdbcUtils {
 					throw new MagicAPIException("无法从url中获得驱动类");
 				}
 			}
+			JdbcDriverAllowlist.assertAllowed(driver);
 			Class.forName(driver);
+		} catch (IllegalArgumentException e) {
+			throw new MagicAPIException(e.getMessage());
 		} catch (ClassNotFoundException e) {
 			throw new MagicAPIException("找不到驱动：" + driver);
 		}
@@ -30,7 +33,8 @@ public class JdbcUtils {
 			return DriverManager.getConnection(url, username, password);
 		} catch (SQLException e) {
 			logger.error("获取Jdbc链接失败", e);
-			throw new MagicAPIException("获取Jdbc链接失败：" + e.getMessage());
+			// Do not echo detailed SQLException text (version / auth / port probe oracle).
+			throw new MagicAPIException("获取Jdbc链接失败");
 		}
 	}
 
