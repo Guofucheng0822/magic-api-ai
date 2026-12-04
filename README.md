@@ -13,13 +13,13 @@
     <a target="_blank" href="LICENSE"><img src="https://img.shields.io/:license-MIT-blue.svg"></a>
 </p>
 
-[特性](#特性) | [环境要求 / 构建](#环境要求--构建) | [快速开始](#快速开始) | [AI 助手](#ai-助手可选插件) | [使用指南](docs/使用指南.md) | [文档/演示](#文档演示) | [示例项目](#示例项目) | <a target="_blank" href="http://ssssssss.org/changelog.html">更新日志</a> | [项目截图](#项目截图) | [交流群](#交流群)
+[特性](#特性) | [环境要求 / 构建](#环境要求--构建) | [快速开始](#快速开始) | [AI 助手](#ai-助手可选插件) | [使用指南](docs/使用指南.md) | [本 fork 已落地优化](docs/优化记录.md) | [文档/演示](#文档演示) | [示例项目](#示例项目) | <a target="_blank" href="http://ssssssss.org/changelog.html">更新日志</a> | [项目截图](#项目截图) | [交流群](#交流群)
 
 # 简介
 
 magic-api 是一个基于Java的接口快速开发框架，编写接口将通过magic-api提供的UI界面完成，自动映射为HTTP接口，无需定义Controller、Service、Dao、Mapper、XML、VO等Java对象即可完成常见的HTTP API接口开发
 
-本仓库是 [ssssssss-team/magic-api](https://github.com/ssssssss-team/magic-api) 的二次开发 fork：在保留上游能力的基础上，支持 **JDK 17–21** 构建/运行，并提供可选插件 `magic-api-plugin-ai`——在控制台用自然语言对话，结合已加载的**数据源表结构**生成只读查询 / 接口脚本，支持多模型服务、在线执行、结果导出，以及将确认后的查询保存为新接口。详细操作见 [docs/使用指南.md](docs/使用指南.md)、[docs/本仓库改动说明.md](docs/本仓库改动说明.md)。
+本仓库是 [ssssssss-team/magic-api](https://github.com/ssssssss-team/magic-api) 的二次开发 fork：在保留上游能力的基础上，支持 **JDK 17–21** 构建/运行，并提供可选插件 `magic-api-plugin-ai`——在控制台用自然语言对话，结合已加载的**数据源表结构**生成只读查询 / 接口脚本，支持多模型服务、在线执行、结果导出，以及将确认后的查询保存为新接口。详细操作见 [docs/使用指南.md](docs/使用指南.md)、[docs/本仓库改动说明.md](docs/本仓库改动说明.md)。本 fork 相对上游已落地的 AI / 安全 / 平台 / 集群优化清单见 [docs/优化记录.md](docs/优化记录.md)（约 PR #10–#28）。
 
 **二次开发请使用 `develop` 分支。** GitHub 上仍打开、目标为 `master` 的 PR #1 / #2 请忽略（改动已合入 `develop`）；本说明不改变仓库的默认分支设置。AI 示例推荐通义千问（DashScope / Qwen）。
 
@@ -194,6 +194,7 @@ magic-api:
 # 文档/演示
 
 - 本 fork 使用指南（构建、AI 接入、验证）：[docs/使用指南.md](docs/使用指南.md)
+- 本 fork 已落地优化（AI / 安全 / 平台 / 集群）：[docs/优化记录.md](docs/优化记录.md)
 - 本 fork 相对官方改动：[docs/本仓库改动说明.md](docs/本仓库改动说明.md)
 - 本 fork AI Skills 目录：[docs/AI技能目录.md](docs/AI技能目录.md)
 - 文档地址：[https://ssssssss.org](https://ssssssss.org)
