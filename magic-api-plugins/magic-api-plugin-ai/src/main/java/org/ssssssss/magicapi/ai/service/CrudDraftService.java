@@ -1,6 +1,8 @@
 package org.ssssssss.magicapi.ai.service;
 
 import org.springframework.stereotype.Component;
+import org.ssssssss.magicapi.core.config.MagicConfiguration;
+import org.ssssssss.magicapi.core.service.MagicResourceService;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -108,6 +110,8 @@ public class CrudDraftService {
 
 	/**
 	 * Opt-in publish of selected drafts via {@link ApiCreateService} (caller must have SAVE).
+	 * When {@code magic-api.ai.lock-after-publish=true}, locks the target group once after
+	 * the batch (not per draft) so mid-batch creates are not blocked by an early lock.
 	 */
 	@SuppressWarnings("unchecked")
 	public Map<String, Object> publish(Map<String, Object> body) {
@@ -131,10 +135,21 @@ public class CrudDraftService {
 				draft.putIfAbsent("model", body.get("model"));
 			}
 			try {
-				created.add(createService.create(draft));
+				// Defer lock until after the whole batch.
+				created.add(createService.create(draft, false));
 			} catch (RuntimeException e) {
 				String name = text(draft.get("name"));
 				errors.add((name == null ? "?" : name) + ": " + e.getMessage());
+			}
+		}
+		boolean groupLocked = false;
+		if (!created.isEmpty()) {
+			String groupId = created.get(0).get("groupId");
+			MagicResourceService resourceService = MagicConfiguration.getMagicResourceService();
+			groupLocked = createService.lockPublishedGroup(resourceService, groupId);
+			String lockedFlag = String.valueOf(groupLocked);
+			for (Map<String, String> item : created) {
+				item.put("groupLocked", lockedFlag);
 			}
 		}
 		Map<String, Object> result = new LinkedHashMap<>();
@@ -142,6 +157,7 @@ public class CrudDraftService {
 		result.put("createdCount", created.size());
 		result.put("created", created);
 		result.put("errors", errors);
+		result.put("groupLocked", groupLocked);
 		return result;
 	}
 

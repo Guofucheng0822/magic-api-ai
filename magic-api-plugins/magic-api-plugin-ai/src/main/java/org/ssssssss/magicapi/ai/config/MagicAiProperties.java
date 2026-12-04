@@ -77,6 +77,13 @@ public class MagicAiProperties {
     private SchemaConfig schema = new SchemaConfig();
 
     /**
+     * When true, after {@code /ai/create} or a successful {@code /ai/crud/publish} batch,
+     * lock the target AI group (cascade via {@code MagicResourceService#lock}, same as group/batch lock).
+     * Default {@code false} (opt-in) so iterative AI edits are not frozen unexpectedly.
+     */
+    private boolean lockAfterPublish = false;
+
+    /**
      * 获取有效的提供商配置。
      * 如果配置了 providers map 则直接返回；
      * 否则从旧的单提供商字段合成一个单条目 map，实现向下兼容。
@@ -193,6 +200,14 @@ public class MagicAiProperties {
 
     public void setSchema(SchemaConfig schema) {
         this.schema = schema == null ? new SchemaConfig() : schema;
+    }
+
+    public boolean isLockAfterPublish() {
+        return lockAfterPublish;
+    }
+
+    public void setLockAfterPublish(boolean lockAfterPublish) {
+        this.lockAfterPublish = lockAfterPublish;
     }
 
     /**
