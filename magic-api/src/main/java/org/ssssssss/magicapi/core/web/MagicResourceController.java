@@ -1,6 +1,7 @@
 package org.ssssssss.magicapi.core.web;
 
 import org.springframework.web.bind.annotation.*;
+import org.ssssssss.magicapi.core.annotation.Valid;
 import org.ssssssss.magicapi.core.config.Constants;
 import org.ssssssss.magicapi.core.config.MagicConfiguration;
 import org.ssssssss.magicapi.core.exception.InvalidArgumentException;
@@ -30,6 +31,7 @@ public class MagicResourceController extends MagicController implements MagicExc
 
 	@PostMapping("/resource/folder/save")
 	@ResponseBody
+	@Valid(authorization = Authorization.SAVE, readonly = false)
 	public JsonBean<String> saveFolder(@RequestBody Group group, MagicHttpServletRequest request) {
 		isTrue(allowVisit(request, Authorization.SAVE, group), PERMISSION_INVALID);
 		Resource resource = service.getResource();
@@ -44,6 +46,7 @@ public class MagicResourceController extends MagicController implements MagicExc
 
 	@PostMapping("/resource/folder/copy")
 	@ResponseBody
+	@Valid(authorization = Authorization.SAVE, readonly = false)
 	public JsonBean<String> saveFolder(String src, String target, MagicHttpServletRequest request) {
 		Group srcGroup = service.getGroup(src);
 		notNull(srcGroup, GROUP_NOT_FOUND);
@@ -58,6 +61,7 @@ public class MagicResourceController extends MagicController implements MagicExc
 
 	@PostMapping("/resource/delete")
 	@ResponseBody
+	@Valid(authorization = Authorization.DELETE, readonly = false)
 	public JsonBean<Boolean> delete(String id, MagicHttpServletRequest request) {
 		Group group = service.getGroup(id);
 		if(group == null){
@@ -72,6 +76,7 @@ public class MagicResourceController extends MagicController implements MagicExc
 
 	@PostMapping("/resource/file/{folder}/save")
 	@ResponseBody
+	@Valid(authorization = Authorization.SAVE, readonly = false)
 	public JsonBean<String> saveFile(@PathVariable("folder") String folder, String auto, MagicHttpServletRequest request) throws IOException {
 		byte[] bytes = IoUtils.bytes(request.getInputStream());
 		String encrypt = new String(bytes, StandardCharsets.UTF_8);
@@ -109,6 +114,7 @@ public class MagicResourceController extends MagicController implements MagicExc
 
 	@PostMapping("/resource/move")
 	@ResponseBody
+	@Valid(authorization = Authorization.SAVE, readonly = false)
 	public JsonBean<Boolean> move(String src, String groupId, MagicHttpServletRequest request) {
 		Group group = service.getGroup(src);
 		if(group == null){

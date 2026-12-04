@@ -144,6 +144,12 @@ public class MagicAPIProperties {
 	@NestedConfigurationProperty
 	private Security security = new Security();
 
+	/**
+	 * Outbound remote-push SSRF controls ({@code magic-api.push.*}).
+	 */
+	@NestedConfigurationProperty
+	private Push push = new Push();
+
 	@NestedConfigurationProperty
 	private Page page = new Page();
 
@@ -359,6 +365,14 @@ public class MagicAPIProperties {
 
 	public void setSecurity(Security security) {
 		this.security = security;
+	}
+
+	public Push getPush() {
+		return push;
+	}
+
+	public void setPush(Push push) {
+		this.push = push;
 	}
 
 	public Page getPage() {
