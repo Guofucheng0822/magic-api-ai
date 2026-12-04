@@ -203,7 +203,9 @@ public class HttpModule {
 			this.entity = new HttpEntity<>(this.data, this.httpHeaders);
 		} else if (this.entity == null && this.requestBody != null) {
 			this.entity = new HttpEntity<>(this.requestBody, this.httpHeaders);
-		} else {
+		} else if (this.entity == null) {
+			// Preserve caller-supplied HttpEntity from entity(); only build an empty one when unset
+			// (ssssssss-team/magic-api#133 / #126)
 			this.entity = new HttpEntity<>(null, this.httpHeaders);
 		}
 		return template.exchange(url, this.method, entity, responseType, variables);
